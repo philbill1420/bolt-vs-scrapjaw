@@ -221,17 +221,13 @@ func clap() -> void:
 			game.hazards.append({kind = "palm", delay = delay, warn = warn() + 0.15, t = 0.0, side = side, top = 0, rows = 3,
 				pos = float(floor_.position.x - 1 if side == 0 else floor_.end.x), stop = 0.0, speed = 0.0, by = "clap"})
 
-## One huge arm sweeps across more than half of the arena.
+## One huge arm sweeps across more than half of the arena. Only one swing, but a fast one.
 func swipe() -> void:
-	var count := 1 + int(level >= 1.5) + int(level >= 2.5)
-	var side := randi() % 2
-	for i in count:
-		var from := (side + i) % 2
-		var rows := clampi(floor_.size.y - 2 - randi() % 2, 3, 8)
-		# enough time to run to the front rows, also in a big arena
-		game.hazards.append({kind = "palm", delay = i * (warn() + 1.9), warn = warn() + 0.1 + rows * 0.09, t = 0.0, side = from, top = 0,
-			rows = rows,
-			pos = float(floor_.position.x - 1 if from == 0 else floor_.end.x), stop = 0.0, speed = 11.0 + level * 1.5, by = "swipe"})
+	var from := randi() % 2
+	var rows := clampi(floor_.size.y - 2 - randi() % 2, 3, 8)
+	# enough time to run to the front rows, also in a big arena
+	game.hazards.append({kind = "palm", delay = 0.0, warn = warn() + 0.1 + rows * 0.09, t = 0.0, side = from, top = 0, rows = rows,
+		pos = float(floor_.position.x - 1 if from == 0 else floor_.end.x), stop = 0.0, speed = Tune.sweep_speed + level * 2.25, by = "swipe"})
 
 ## Laser eyes that chase you. Keep moving!
 func chase() -> void:

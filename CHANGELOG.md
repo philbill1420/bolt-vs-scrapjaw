@@ -8,6 +8,7 @@
 - Changed: Scrapjaw has thick arms and moves his whole body to reach you.
 - Changed: the many eye lasers are gone. He pounds with his fists and the floor bursts.
 - Changed: each fire wave has only one gap, 2 tiles wide.
+- Changed: the giant arm sweep is one swing, and 50% faster.
 - Changed: bouncing gears stay slow, at most 25% faster in the last stage.
 - Added: hot copper gears that drop on you and stay stuck for 4 seconds.
 - Added: giant gear barriers that block your way. Ram one 3 times to smash it.

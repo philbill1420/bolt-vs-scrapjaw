@@ -20,6 +20,7 @@ extends Node
 @export var block_life := 3 ## How many attacks a gear barrier stays.
 @export var crusher_time := 4.0 ## Seconds a crushing gear stays stuck in the floor.
 @export var wave_time := 0.6 ## Extra seconds of warning before a fire wave comes.
+@export var sweep_speed := 16.5 ## How fast the giant arm sweeps, in tiles per second. It gets a bit faster each stage.
 @export var wave_gap := 2 ## How many lanes wide the only gap in a fire wave is.
 @export var wave_reach := 3 ## The gap is never more hops away from you than this.
 @export var saw_gap := 0.55 ## Seconds between two pairs of saws. Smaller = harder.
