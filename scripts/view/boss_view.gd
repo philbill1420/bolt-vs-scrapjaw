@@ -155,6 +155,15 @@ func _build_gear(steel: Material, dark: Material, paint: Material, chrome: Mater
 		var a := TAU * i / 14.0
 		Kit.part(_big_gear, Kit.block(Vector3(0.5, 0.55, 0.4), 0.07), steel, Vector3(cos(a), sin(a), 0) * 2.12, Vector3(0, 0, rad_to_deg(a) - 90.0))
 
+	# a hot copper ring inside it, for the gears that crush
+	var ring := Kit.joint(_big_gear)
+	_add("crushers", ring)
+	var copper := Kit.metal(Color("b5611c"), 0.3, 0.9)
+	Kit.part(ring, Kit.rod(1.3, 1.3, 0.56, 30), copper, Vector3.ZERO, Vector3(90, 0, 0))
+	for i in 7:
+		var a := TAU * i / 7.0
+		Kit.part(ring, Kit.rod(0.0, 0.3, 1.3, 12), _hot, Vector3(cos(a), sin(a), 0) * 2.75, Vector3(0, 0, rad_to_deg(a) - 90.0))
+
 func _add(move: String, part: Node3D) -> void:
 	if not _gear.has(move):
 		_gear[move] = []

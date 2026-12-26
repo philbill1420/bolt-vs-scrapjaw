@@ -13,9 +13,9 @@
 - **Players:** solo only.
 
 ## Scrapjaw's moves (spoilers!)
-He starts with 3: fist crush, giant gears that bounce like coins (3x3 where they land), pounding stripes. Each checkpoint adds one or two surprise moves (never more than 2), and the weapon bursts out of his body: 2 missiles (launchers on his back) and gear barriers (giant gear on his back: blocks 3 tiles, stays for 3 attacks, ram it 3 times to break it), 3 buzz saws (shoulders), 4 chasing laser eyes (cannons on his head), 5 bombs (chest racks), 6 giant arm sweep (arm blades), 7 floor cracks (hammer fists), 8 half-arena wipes (power wings).
+He starts with 3: fist crush, giant gears that bounce like coins (3x3 where they land), pounding stripes. Each checkpoint adds one or two surprise moves (never more than 2), and the weapon bursts out of his body: 2 missiles (launchers on his back) and gear barriers (giant gear on his back: blocks 3 tiles, stays for 3 attacks, ram it 3 times to break it), 3 buzz saws (shoulders) and crushing gears (copper ring on the back gear: 3 or 4 gears drop on you, stay for 4 seconds), 4 chasing laser eyes (cannons on his head), 5 bombs (chest racks), 6 giant arm sweep (arm blades), 7 floor cracks (hammer fists), 8 half-arena wipes (power wings).
 
-Old moves get harder versions later: checkerboard, fire wall, shockwave, mouth-laser cross, hand clap, roar blast with safe islands. When you are too far away for his arm, his fist flies off like a rocket.
+Old moves get harder versions later: checkerboard, fire waves (one gap, 2 tiles wide), shockwave, mouth-laser cross, hand clap, roar blast with safe islands. When you are too far away for his arm, his fist flies off like a rocket.
 
 **Builds up over time, next to his attacks:** fire he breathes onto tiles (from stage 2), living flames that hop after you (from stage 4), lightning between posts (from stage 6). His roar blows out all fires.
 

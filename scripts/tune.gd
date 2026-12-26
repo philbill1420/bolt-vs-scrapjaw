@@ -13,10 +13,15 @@ extends Node
 @export var zaps_needed: Array[int] = [6, 7, 8, 8, 9, 10, 10, 12] ## Sparks to finish each stage.
 @export var warn_time: Array[float] = [1.15, 0.98, 0.80, 0.64, 0.54, 0.49, 0.46, 0.44] ## Seconds of amber warning. Smaller = harder.
 @export var rest_time: Array[float] = [1.70, 1.50, 1.25, 1.05, 0.90, 0.85, 0.80, 0.75] ## Quiet seconds after an attack is completely over. Smaller = harder.
-@export var cube_speed: Array[float] = [4.8, 5.8, 7.2, 8.5, 9.6, 10.2, 10.9, 11.5] ## Speed of gears, saws and fire walls in tiles per second.
-@export var gear_time := 1.6 ## How slowly the gears flip and bounce. Bigger = slower.
+@export var cube_speed: Array[float] = [4.8, 5.8, 7.2, 8.5, 9.6, 10.2, 10.9, 11.5] ## Speed of saws and fire walls in tiles per second.
+@export var gear_time := 1.33 ## Seconds for one flip of a bouncing gear in stage 1.
+@export var gear_speed_up := 1.25 ## How much faster the gears flip in the last stage. 1.25 = 25% faster.
 @export var block_hits := 3 ## How many times you ram a gear barrier to break it.
 @export var block_life := 3 ## How many attacks a gear barrier stays.
+@export var crusher_time := 4.0 ## Seconds a crushing gear stays stuck in the floor.
+@export var wave_time := 0.6 ## Extra seconds of warning before a fire wave comes.
+@export var wave_gap := 2 ## How many lanes wide the only gap in a fire wave is.
+@export var wave_reach := 3 ## The gap is never more hops away from you than this.
 @export var saw_gap := 0.55 ## Seconds between two pairs of saws. Smaller = harder.
 @export var saw_turns := 1 ## How many times a saw turns around to hunt you.
 @export var saw_speed := 1.05 ## Saw speed. 1 = as fast as a gear.

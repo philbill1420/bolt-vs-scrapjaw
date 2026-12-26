@@ -185,6 +185,10 @@ func _hop(delta: float) -> void:
 			_held.erase(action)
 	hop_t = minf(1.0, hop_t + delta / Tune.hop_time)
 	bump_t = minf(1.0, bump_t + delta / 0.16)
+	for b in blocks.duplicate():
+		b.stay -= delta
+		if b.stay <= 0.0:
+			_break(b)
 	if hop_t < 1.0:
 		return
 	var dir := _queued
@@ -234,14 +238,19 @@ func _break(block: Dictionary) -> void:
 ## Called before every attack. Old barriers fall apart.
 func age_blocks() -> void:
 	for b in blocks.duplicate():
+		if b.stay < INF:
+			continue # this one counts seconds, not attacks
 		b.left -= 1
 		if b.left < 0:
 			_break(b)
 
 ## A gear that dropped becomes a barrier. If you are under it, it shoves you aside.
 func _place_block(h: Dictionary) -> void:
-	blocks.append({cells = h.cells, center = h.center, row = h.row, hits = 0, shake = 0.0, left = Tune.block_life})
-	if not h.cells.has(cell):
+	var cells: Dictionary = h.get("solid", h.cells)
+	if cells.is_empty():
+		return
+	blocks.append({cells = cells, center = h.center, row = h.row, hits = 0, shake = 0.0, left = Tune.block_life, stay = h.get("stay", INF)})
+	if not cells.has(cell):
 		return
 	var free := attacks.pick(func(c: Vector2i) -> bool: return block_at(c) == null).keys()
 	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - cell).length_squared() < (b - cell).length_squared())

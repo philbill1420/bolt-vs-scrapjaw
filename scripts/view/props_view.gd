@@ -110,7 +110,7 @@ func _fly_and_cut(delta: float) -> void:
 		elif h.by == "drop":
 			var left: float = maxf(0.0, h.warn - h.t)
 			if left < 0.4:
-				_stand(_take("barrier", _make_barrier), h.center, h.row, pow(left / 0.4, 0.8) * 15.0)
+				_stand(_take("crusher", _make_barrier.bind(true)) if h.has("stay") else _take("barrier", _make_barrier), h.center, h.row, pow(left / 0.4, 0.8) * 15.0)
 		elif h.by == "push":
 			var at := Vector2(h.pos, h.lane) if h.side < 2 else Vector2(h.lane, h.pos)
 			_flame(Kit.at(at, 0.0), 1.15 * clampf(h.t / h.warn, 0.1, 1.0), delta)
@@ -149,8 +149,10 @@ func _fly_and_cut(delta: float) -> void:
 			blink = maxf(blink, absf(sin(full * full * 26.0)))
 	for b: Dictionary in game.blocks:
 		b.shake = maxf(0.0, b.shake - delta * 4.0)
-		var g := _take("barrier", _make_barrier)
+		var g := _take("barrier", _make_barrier) if b.stay == INF else _take("crusher", _make_barrier.bind(true))
 		_stand(g, b.center, b.row, 0.0)
+		if b.stay < 0.8: # shakes just before it falls apart
+			b.shake = maxf(b.shake, 0.6)
 		# every hit bends it further
 		g.rotation.z += b.hits * 0.09 + sin(b.shake * 30.0) * 0.12 * b.shake
 		g.position.y -= b.hits * 0.12
@@ -199,16 +201,16 @@ func _stand(g: Node3D, at: Vector2i, row: bool, high: float) -> void:
 	g.rotation = Vector3(0, 0.0 if row else PI / 2.0, 0)
 
 ## Half of a giant gear, stuck in the floor.
-func _make_barrier() -> Node3D:
+func _make_barrier(hot := false) -> Node3D:
 	var g := Kit.joint(self)
-	var steel := Kit.metal(Color("7d8494"), 0.35, 0.9)
+	var steel := Kit.metal(Color("b5611c") if hot else Color("7d8494"), 0.35, 0.9)
 	var gold := Kit.metal(Color("d08a1e"), 0.3, 0.9)
 	var dark := Kit.metal(Color("3a3036"), 0.5, 0.8)
 	var flat_ := Vector3(90, 0, 0)
 	Kit.part(g, Kit.rod(1.25, 1.25, 0.5, 36), steel, Vector3.ZERO, flat_)
 	Kit.part(g, Kit.rod(0.92, 0.92, 0.58, 36), dark, Vector3.ZERO, flat_)
 	Kit.part(g, Kit.rod(0.5, 0.5, 0.68, 6), gold, Vector3.ZERO, flat_)
-	Kit.part(g, Kit.rod(0.22, 0.22, 0.74), Kit.light(Kit.AMBER, 2.2), Vector3.ZERO, flat_)
+	Kit.part(g, Kit.rod(0.22, 0.22, 0.74), Kit.light(Kit.RED if hot else Kit.AMBER, 2.4), Vector3.ZERO, flat_)
 	for i in 12:
 		var a := TAU * i / 12.0
 		Kit.part(g, Kit.block(Vector3(0.36, 0.42, 0.5), 0.06), steel, Vector3(cos(a), sin(a), 0) * 1.34, Vector3(0, 0, rad_to_deg(a) - 90.0))

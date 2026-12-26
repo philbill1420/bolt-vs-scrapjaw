@@ -6,11 +6,11 @@ extends RefCounted
 ## The moves he starts with.
 const START := ["crush", "gears", "stripes"]
 ## The new moves he gets at each checkpoint, never more than 2. New parts appear on his body with them.
-const NEW := [[], ["missiles", "barrier"], ["saws"], ["chase"], ["bombs"], ["swipe"], ["cracks"], ["halves"]]
+const NEW := [[], ["missiles", "barrier"], ["saws", "crushers"], ["chase"], ["bombs"], ["swipe"], ["cracks"], ["halves"]]
 ## Harder versions of moves he already has: [move, harder version, from this stage on (0 = first)].
 const HARDER := [["stripes", "checker", 2], ["gears", "wall", 3], ["crush", "shockwave", 4], ["chase", "cross", 5], ["swipe", "clap", 6], ["cracks", "flood", 7]]
 ## An extra gear on top of these would be unfair.
-const ALONE := ["wall", "flood", "halves", "clap", "swipe", "shockwave", "chase", "saws", "bombs", "cracks", "missiles", "barrier"]
+const ALONE := ["wall", "flood", "halves", "clap", "swipe", "shockwave", "chase", "saws", "bombs", "cracks", "missiles", "barrier", "crushers"]
 
 var game
 var phase := 0
@@ -123,7 +123,7 @@ func gear(on_you := true) -> void:
 	var high := floor_.end.x if across else floor_.end.y
 	var lane: int = (game.cell.y if across else game.cell.x) if on_you else any_lane(side)
 	lane = clampi(lane, (floor_.position.y if across else floor_.position.x) + 1, (floor_.end.y if across else floor_.end.x) - 2)
-	var hop := 4.0 / Tune.cube_speed[phase] * Tune.gear_time
+	var hop := Tune.gear_time / lerpf(1.0, Tune.gear_speed_up, level / 3.0)
 	var way := 1 if side % 2 == 0 else -1
 	var pos := (low + randi() % 3) if way > 0 else (high - 1 - randi() % 3)
 	var from := pos - 4 * way
@@ -160,21 +160,25 @@ func cross() -> void:
 	for i in count:
 		aimed(i * gap, warn(), -1, "mouth")
 
-## A wall of fire with small gaps. Get in line with a gap!
+## A wave of fire with only one gap, 2 lanes wide. Get in line with it!
 func wall() -> void:
 	var count := 1 + int(level >= 1.5) + int(level >= 2.5)
-	var gap := warn() + 1.2
 	for w in count:
-		var side := randi() % 4
-		var low := floor_.position.y if side < 2 else floor_.position.x
-		var lanes := floor_.size.y if side < 2 else floor_.size.x
-		var open := {}
-		for start in range(randi() % 4, lanes, 5):
-			open[start] = true
-			open[mini(start + 1, lanes - 1)] = true
-		for lane in lanes:
-			if not open.has(lane):
-				cube(w * gap, warn() + 0.35, side, low + lane, "push")
+		later(0.001 + w * (warn() + 1.5), fire_wave)
+
+func fire_wave() -> void:
+	var side := randi() % 4
+	var low := floor_.position.y if side < 2 else floor_.position.x
+	var lanes := floor_.size.y if side < 2 else floor_.size.x
+	var you: int = (game.cell.y if side < 2 else game.cell.x) - low
+	# never the gap you already stand in, but always close enough to reach
+	var choices := range(lanes - Tune.wave_gap + 1).filter(func(start: int) -> bool:
+		var away := maxi(start - you, you - (start + Tune.wave_gap - 1))
+		return away >= 1 and away <= Tune.wave_reach)
+	var open: int = choices.pick_random()
+	for lane in lanes:
+		if lane < open or lane >= open + Tune.wave_gap:
+			cube(0.0, warn() + Tune.wave_time, side, low + lane, "push")
 
 ## A blast over the whole arena, except a few safe islands.
 func flood() -> void:
@@ -323,6 +327,25 @@ func barrier() -> void:
 			continue
 		tiles(i * 0.35, warn() + 0.35, cells, "drop", at)
 		game.hazards.back().row = row
+
+## A few giant gears drop right on you, one after the other, and stay stuck for a moment.
+func crushers() -> void:
+	for i in 3 + int(level >= 2.0):
+		later(0.001 + i * (warn() + 0.3), crusher.bind(i % 2 == 0))
+
+func crusher(row: bool) -> void:
+	var side := Vector2i(1, 0) if row else Vector2i(0, 1)
+	var at: Vector2i = game.cell.clamp(floor_.position + side, floor_.end - Vector2i.ONE - side)
+	# the crash hits 3x3 tiles, the gear itself stays on 3 of them
+	var solid := {}
+	for c: Vector2i in [at - side, at, at + side]:
+		if c != game.spark and game.block_at(c) == null:
+			solid[c] = true
+	tiles(0.0, warn() + 0.25, pick(func(c: Vector2i) -> bool: return maxi(absi(c.x - at.x), absi(c.y - at.y)) <= 1), "drop", at)
+	var h: Dictionary = game.hazards.back()
+	h.row = row
+	h.solid = solid
+	h.stay = Tune.crusher_time
 
 # --- hazards that build up during the fight, next to his attacks ---
 

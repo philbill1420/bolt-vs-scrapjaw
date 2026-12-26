@@ -2,7 +2,7 @@ extends DrawKit
 ## Hearts, boss health, time, tips, and the start and end screens.
 
 ## What he says when he gets his new part, one for each checkpoint.
-const BOASTS := ["Missiles and giant gears! Look up, hero!", "Meet my buzz saws!", "My eyes are lasers now!", "Boom, boom, BOOM!", "My arms have blades!", "I will crack this floor!", "FULL POWER! Half the arena is mine!"]
+const BOASTS := ["Missiles and giant gears! Look up, hero!", "Buzz saws! And gears to squash you!", "My eyes are lasers now!", "Boom, boom, BOOM!", "My arms have blades!", "I will crack this floor!", "FULL POWER! Half the arena is mine!"]
 
 func _draw() -> void:
 	match game.state:
