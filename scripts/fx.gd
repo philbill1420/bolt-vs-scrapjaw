@@ -1,5 +1,5 @@
 extends DrawKit
-## Small effects: sparks flying, tea drops, lightning, floating words.
+## Small effects: sparks flying, laser sparks, lightning, floating words.
 
 var bits: Array[Dictionary] = []
 var zaps: Array[Dictionary] = []

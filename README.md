@@ -1,14 +1,15 @@
-# Bolt vs. Baron Boil
+# Bolt vs. Scrapjaw
 
-You are Bolt, a little robot with spring legs. Baron Boil is a giant, furious teapot. Good luck.
+You are Bolt, a small robot hero with a cape. Scrapjaw is a giant evil robot. Good luck.
 
 ## How to play
-- Hop onto the teal spark to zap the Baron. 30 zaps topple him.
+- Hop onto the teal spark to zap Scrapjaw. 30 zaps beat him.
 - Amber tiles are about to be hit. Get off them before they turn red!
 - Only the glowing tile under Bolt's feet can be hit.
-- You have 3 hearts, and they never come back.
+- You have 3 hearts, and you only get them back when you try again.
+- Every stage is a checkpoint. Lose, and you try that stage again with full hearts.
 
 ## Controls
-- **Keyboard:** arrows or WASD to hop (hold to keep hopping), Space to start, Esc to pause
+- **Keyboard:** arrows or WASD to hop (hold to keep hopping), Space to start, R to start over after you lose, Esc to pause
 - **Gamepad:** D-pad or left stick, A to start, Start to pause
 - **Phone:** slide your finger to hop, tap to start

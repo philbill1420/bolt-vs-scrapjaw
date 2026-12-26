@@ -7,12 +7,13 @@ extends Node
 @export var safe_time := 1.2 ## Seconds you cannot be hit after a hit.
 @export var robot_size := 2.0 ## How big the robot is drawn. 1 = one tile.
 
-@export_group("Boss (one number per phase)")
-@export var zaps_needed: Array[int] = [6, 7, 8, 9] ## Sparks to finish each phase.
+@export_group("Boss (one number per stage)")
+@export var zaps_needed: Array[int] = [6, 7, 8, 9] ## Sparks to finish each stage.
 @export var warn_time: Array[float] = [0.80, 0.68, 0.58, 0.50] ## Seconds of amber warning. Smaller = harder.
-@export var rest_time: Array[float] = [0.80, 0.55, 0.35, 0.20] ## Seconds between attacks. Smaller = harder.
-@export var cube_speed: Array[float] = [7.0, 8.5, 10.0, 11.5] ## Sugar cube speed in tiles per second.
-@export var hit_time := 0.16 ## Seconds a red tile can hurt you.
+@export var rest_time: Array[float] = [1.10, 0.95, 0.80, 0.70] ## Quiet seconds after an attack is completely over. Smaller = harder.
+@export var cube_speed: Array[float] = [7.0, 8.5, 10.0, 11.5] ## Scrap block speed in tiles per second.
+@export var hit_time := 0.07 ## Seconds a red tile can hurt you.
+@export var fade_time := 0.05 ## Seconds a red tile takes to vanish after that. It cannot hurt you then.
 
 @export_group("Sparks")
 @export var spark_delay := 0.45 ## Seconds before the next spark appears.

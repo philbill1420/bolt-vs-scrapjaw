@@ -1,7 +1,7 @@
 extends DrawKit
 ## Hearts, boss health, time, tips, and the start and end screens.
 
-const BOASTS := ["You call that hopping?", "I'm not even warm yet!", "Now I'm BOILING!"]
+const BOASTS := ["You are scrap to me, hero!", "My power is rising!", "MAXIMUM EVIL!"]
 
 func _draw() -> void:
 	match game.state:
@@ -20,7 +20,7 @@ func _fight() -> void:
 		heart(at, 1.35, CREAM)
 		heart(at, 1.05, RED if i < game.hearts else NIGHT.lightened(0.15))
 	words(clock_text(game.time), 54, 30, CREAM, 932, 190, HORIZONTAL_ALIGNMENT_RIGHT)
-	# boss health: one block per phase
+	# boss health: one block per stage
 	var x := 81.0
 	var one: float = 990.0 / game.total_needed()
 	for p in 4:
@@ -34,9 +34,9 @@ func _fight() -> void:
 	if game.anger > 0.0:
 		_strip(258, 98)
 		words("“%s”" % BOASTS[game.phase - 1], 300, 38, AMBER)
-		words("Phase %d of 4" % (game.phase + 1), 344, 26, CREAM)
+		words("Checkpoint! Stage %d of 4" % (game.phase + 1), 344, 26, CREAM)
 	elif game.total_zaps == 0:
-		var tip := "Slide your finger to hop to the teal spark!" if game.used_touch else "Hop onto the teal spark to zap the Baron!"
+		var tip := "Slide your finger to hop to the teal spark!" if game.used_touch else "Hop onto the teal spark to zap Scrapjaw!"
 		_strip(258, 46)
 		words(tip, 290, 26, CREAM)
 	elif game.total_zaps == 1:
@@ -53,8 +53,8 @@ func _strip(y: float, tall: float) -> void:
 
 func _title() -> void:
 	box(Rect2(176, 270, 800, 322), Color(NIGHT, 0.94), 26, AMBER, 5)
-	words("Bolt vs. Baron Boil", 346, 66, AMBER)
-	words("One boss. A giant table. No mercy.", 390, 27, CREAM)
+	words("Bolt vs. Scrapjaw", 346, 66, AMBER)
+	words("One evil robot. One hero. No mercy.", 390, 27, CREAM)
 	words("Arrow keys or WASD: hop. Hold to keep hopping.", 440, 23, CREAM)
 	words("On a phone: slide your finger to hop.", 470, 23, CREAM)
 	if game.stats.best_time > 0.0:
@@ -68,15 +68,20 @@ func _end(won: bool) -> void:
 	draw_rect(Rect2(-900, -700, 2952, 2048), Color(NIGHT, 0.45 * show))
 	var y := 700.0 - show * 430.0
 	box(Rect2(226, y, 700, 300), Color(NIGHT, 0.96), 26, TEAL if won else RED, 5)
-	words("Teapot toppled!" if won else "Boiled!", y + 78, 62, TEAL.lightened(0.3) if won else RED.lightened(0.15))
+	words("Scrapjaw scrapped!" if won else "Short circuit!", y + 78, 62, TEAL.lightened(0.3) if won else RED.lightened(0.15))
 	if won:
-		words("You beat Baron Boil in %s" % clock_text(game.time), y + 130, 28, CREAM)
-		words("Hearts left: %d     Best: %s" % [game.hearts, clock_text(game.stats.best_time)], y + 172, 25, CREAM)
+		words("You beat Scrapjaw in %s" % clock_text(game.time), y + 130, 28, CREAM)
+		words("Checkpoints used: %d     Best: %s" % [game.comebacks, clock_text(game.stats.best_time)], y + 172, 25, CREAM)
 	else:
-		words("A sugar cube bonked you." if game.hurt_by == "sugar" else "You got splashed by hot tea.", y + 128, 27, CREAM)
+		words("A scrap block bonked you." if game.hurt_by == "scrap" else "A laser blast zapped you.", y + 128, 27, CREAM)
 		words("Zaps: %d of %d     Your best: %d" % [game.total_zaps, game.total_needed(), game.stats.best_zaps], y + 172, 25, CREAM)
 	if game.end_time > 0.7:
-		_press("Click, tap or press Space to play again", y + 250)
+		if won or game.phase == 0:
+			_press("Click, tap or press Space to play again", y + 246)
+		else:
+			_press("Click, tap or press Space: back to stage %d" % (game.phase + 1), y + 218)
+			box(game.START_OVER, NIGHT.lightened(0.14), 12, CREAM.darkened(0.3), 2)
+			words("Start over (R)", game.START_OVER.position.y + 31, 22, CREAM)
 
 func _press(text: String, y: float) -> void:
 	words(text, y, 28, AMBER.lerp(CREAM, 0.5 + 0.5 * sin(game.clock * 5.0)))

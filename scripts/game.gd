@@ -7,6 +7,7 @@ const ROWS := 8
 const TILE := Vector2(66, 46)
 const FLOOR_AT := Vector2(81, 250) ## Top left corner of the floor.
 const SCREEN := Vector2(1152, 648)
+const START_OVER := Rect2(436, 508, 280, 46) ## The "start over" button on the lose screen.
 const DIRS := {&"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
 
 var state := State.TITLE
@@ -18,7 +19,7 @@ var hearts := 3
 var safe := 0.0
 var hazards: Array[Dictionary] = []
 var attacks: Attacks
-var phase := 0
+var phase := 0 ## The stage you are in (0 to 3). Also your checkpoint when you lose.
 var zaps := 0 ## Zaps in this phase.
 var total_zaps := 0
 var spark := Vector2i(-1, -1)
@@ -32,6 +33,7 @@ var boss_hurt := 0.0
 var flash := 0.0
 var shake_power := 0.0
 var hurt_by := ""
+var comebacks := 0 ## How many times you used a checkpoint in this run.
 var used_touch := false
 var stats := {best_time = 0.0, wins = 0, tries = 0, best_zaps = 0}
 
@@ -54,6 +56,7 @@ func _make_controls() -> void:
 	_control(&"hop_up", [KEY_UP, KEY_W], JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0)
 	_control(&"hop_down", [KEY_DOWN, KEY_S], JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0)
 	_control(&"start", [KEY_SPACE, KEY_ENTER], JOY_BUTTON_A)
+	_control(&"restart", [KEY_R], JOY_BUTTON_Y)
 	_control(&"pause", [KEY_ESCAPE, KEY_P], JOY_BUTTON_START)
 
 func _control(action: StringName, keys: Array, button: JoyButton, axis := JOY_AXIS_INVALID, way := 0.0) -> void:
@@ -86,8 +89,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_queued = _touch_dir
 			_touch_from = event.position - move.normalized() * 14.0
 	var click: bool = (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed
-	if state != State.FIGHT and end_time > 0.7 and (click or event.is_action_pressed(&"start")):
-		start_fight()
+	if state != State.FIGHT and end_time > 0.7 and (click or event.is_action_pressed(&"start") or event.is_action_pressed(&"restart")):
+		var over: bool = event.is_action_pressed(&"restart") or (click and START_OVER.has_point(event.position - position))
+		if state == State.LOSE and phase > 0 and not over:
+			start_fight(phase) # back to the checkpoint
+		else:
+			start_fight()
 	elif state == State.FIGHT and event.is_action_pressed(&"pause"):
 		get_tree().paused = not get_tree().paused
 	elif get_tree().paused and click:
@@ -97,7 +104,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.FIGHT and DisplayServer.get_name() != "headless" and not has_meta("robot"):
 		get_tree().paused = true
 
-func start_fight() -> void:
+## Starts at a stage. 0 = a new run from the beginning.
+func start_fight(stage := 0) -> void:
 	state = State.FIGHT
 	cell = Vector2i(7, 5)
 	from_cell = cell
@@ -105,10 +113,16 @@ func start_fight() -> void:
 	hearts = Tune.hearts
 	safe = 0.0
 	hazards.clear()
-	phase = 0
+	phase = stage
 	zaps = 0
 	total_zaps = 0
-	time = 0.0
+	for i in stage:
+		total_zaps += Tune.zaps_needed[i]
+	if stage == 0:
+		time = 0.0
+		comebacks = 0
+	else:
+		comebacks += 1
 	end_time = 0.0
 	anger = 0.0
 	rest = 1.6
@@ -118,7 +132,7 @@ func start_fight() -> void:
 	_touch_dir = Vector2i.ZERO
 	stats.tries += 1
 	Sfx.play("phase")
-	Sfx.music(true, 1.0)
+	Sfx.music(true, 1.0 + phase * 0.07)
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
@@ -208,9 +222,12 @@ func _sparks(delta: float) -> void:
 
 func _boss(delta: float) -> void:
 	anger = maxf(0.0, anger - delta)
+	if not hazards.is_empty():
+		return # the last attack is still going
 	rest -= delta
 	if rest <= 0.0:
-		rest = attacks.next(phase) + Tune.rest_time[phase]
+		attacks.next(phase)
+		rest = Tune.rest_time[phase]
 
 func _run_hazards(delta: float) -> void:
 	var born: Array[StringName] = []
@@ -235,7 +252,7 @@ func _run_hazards(delta: float) -> void:
 				shake_power = maxf(shake_power, 4.0)
 				fx.splash(h.cells)
 			hot = h.t >= h.warn and h.t < h.warn + Tune.hit_time and h.cells.has(cell)
-			if h.t > h.warn + Tune.hit_time + 0.2:
+			if h.t > h.warn + Tune.hit_time + Tune.fade_time:
 				hazards.erase(h)
 		elif h.t >= h.warn:
 			if before < h.warn:
@@ -247,7 +264,7 @@ func _run_hazards(delta: float) -> void:
 			if h.pos < -1.5 or h.pos > (COLS if h.side < 2 else ROWS) + 0.5:
 				hazards.erase(h)
 		if hot and safe <= 0.0:
-			_hurt("sugar" if h.kind == "cube" else "tea")
+			_hurt("scrap" if h.kind == "cube" else "laser")
 			if state != State.FIGHT:
 				return
 	if &"warn" in born:

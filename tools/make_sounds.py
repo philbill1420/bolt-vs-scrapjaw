@@ -42,7 +42,7 @@ def note(n):
 
 
 def music():
-    """16 seconds, 120 beats a minute, sneaky tea-party tune in D minor."""
+    """16 seconds, 120 beats a minute, sneaky robot tune in D minor."""
     beat, parts = 0.5, []
     bass = [38, 45, 38, 45, 36, 43, 36, 43, 34, 41, 34, 41, 33, 40, 33, 37]
     tune = [62, 0, 65, 69, 0, 68, 69, 0, 60, 0, 64, 67, 0, 66, 67, 0,

@@ -1,19 +1,20 @@
 extends DrawKit
-## Draws the room, the tea table floor, and the amber and red warning tiles.
+## Draws the room, the steel arena floor, and the amber and red warning tiles.
 
 func _draw() -> void:
 	var wall := NIGHT.lerp(RED, 0.05 + game.phase * 0.05)
 	draw_rect(Rect2(-900, -700, 2952, 2048), wall)
-	for i in 24: # wallpaper stripes
+	for i in 24: # wall panels
 		draw_rect(Rect2(-600 + i * 100, -700, 50, 2048), wall.lightened(0.035))
 	var size: Vector2 = Vector2(game.COLS, game.ROWS) * game.TILE
-	var table := Rect2(game.FLOOR_AT, size)
-	box(Rect2(table.position + Vector2(-16, 8), table.size + Vector2(32, 22)), NIGHT.darkened(0.45), 16)
-	box(table.grow(12), CREAM.lerp(AMBER, 0.45).darkened(0.25), 14)
+	var arena := Rect2(game.FLOOR_AT, size)
+	box(Rect2(arena.position + Vector2(-16, 8), arena.size + Vector2(32, 22)), NIGHT.darkened(0.45), 16)
+	box(arena.grow(12), NIGHT.lerp(CREAM, 0.5), 14)
 	for x: int in game.COLS:
 		for y: int in game.ROWS:
 			var even := (x + y) % 2 == 0
-			draw_rect(_tile(Vector2i(x, y)), CREAM if even else CREAM.lerp(TEAL, 0.22))
+			draw_rect(_tile(Vector2i(x, y)), NIGHT.lerp(CREAM, 0.30 if even else 0.23))
+			draw_circle(_tile(Vector2i(x, y)).position + Vector2(7, 7), 2.0, NIGHT.lerp(CREAM, 0.45)) # rivet
 	for h: Dictionary in game.hazards:
 		if h.delay >= 0.0:
 			continue
@@ -24,7 +25,7 @@ func _draw() -> void:
 	if game.state == game.State.FIGHT: # the only tile that can be hit
 		var here := _tile(game.cell).grow(-3)
 		draw_rect(here, Color(TEAL, 0.45))
-		draw_rect(here, TEAL.darkened(0.35), false, 4.0)
+		draw_rect(here, TEAL.lightened(0.3), false, 4.0)
 
 func _tile(c: Vector2i) -> Rect2:
 	return Rect2(game.FLOOR_AT + Vector2(c) * game.TILE, game.TILE)
@@ -40,9 +41,9 @@ func _warn_tiles(h: Dictionary) -> void:
 			draw_rect(Rect2(r.get_center() - grow / 2.0, grow), Color(AMBER.lerp(RED, full * 0.55), 0.85))
 			draw_rect(r.grow(-2), Color(RED, 0.8), false, 2.0)
 		else:
-			var fade := 1.0 - clampf((after - Tune.hit_time) / 0.2, 0.0, 1.0)
+			var fade := 1.0 - clampf((after - Tune.hit_time) / Tune.fade_time, 0.0, 1.0)
 			draw_rect(r, Color(RED, fade))
-			oval(r.get_center(), Vector2(22, 12) * fade, Color(CREAM, fade * 0.8))
+			draw_rect(r.grow(-9), Color(CREAM, fade * 0.85)) # white-hot middle
 
 func _warn_lane(h: Dictionary) -> void:
 	if h.t > h.warn:

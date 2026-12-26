@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
 <rect width="128" height="128" rx="26" fill="#E4572E"/>
-<path d="M64 34V16" stroke="#1B1B3A" stroke-width="7"/><circle cx="64" cy="14" r="9" fill="#FFB627" stroke="#1B1B3A" stroke-width="4"/>
+<path d="M46 38L56 8L72 8L82 38Z" fill="#FFB627" stroke="#1B1B3A" stroke-width="6"/>
 <rect x="18" y="32" width="92" height="72" rx="22" fill="#2EC4B6" stroke="#1B1B3A" stroke-width="7"/>
-<rect x="30" y="45" width="68" height="44" rx="14" fill="#1B1B3A"/>
-<ellipse cx="50" cy="67" rx="8" ry="12" fill="#F7EBD3"/><ellipse cx="78" cy="67" rx="8" ry="12" fill="#F7EBD3"/>
+<rect x="28" y="48" width="72" height="34" rx="11" fill="#1B1B3A"/>
+<path d="M36 55L58 66V74H38Z M92 55L70 66V74H90Z" fill="#F7EBD3"/>
 </svg>

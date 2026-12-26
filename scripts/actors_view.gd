@@ -1,5 +1,5 @@
 extends DrawKit
-## Draws things that stand on the floor: the robot, the spark and sugar cubes.
+## Draws things that stand on the floor: the robot, the spark and scrap blocks.
 ## Things lower on the screen are drawn in front.
 
 func _draw() -> void:
@@ -31,8 +31,10 @@ func _cube(h: Dictionary) -> void:
 	var bounce := absf(sin(h.pos * 2.2)) * 7.0
 	oval(at + Vector2(0, 8), Vector2(27, 11), Color(NIGHT, 0.45))
 	at.y -= bounce
-	box(Rect2(at + Vector2(-25, -30), Vector2(50, 42)), RED.darkened(0.2), 6, NIGHT, 3)
-	box(Rect2(at + Vector2(-25, -36), Vector2(50, 22)), CREAM, 6, NIGHT, 3)
+	box(Rect2(at + Vector2(-25, -30), Vector2(50, 42)), RED.darkened(0.3), 5, NIGHT.darkened(0.4), 3)
+	box(Rect2(at + Vector2(-25, -36), Vector2(50, 22)), CREAM.lerp(RED, 0.45), 5, NIGHT.darkened(0.4), 3)
+	for x: int in [-17, 17]: # bolts on the lid
+		draw_circle(at + Vector2(x, -25), 3, NIGHT)
 	# grumpy face
 	draw_circle(at + Vector2(-9, -4), 4, CREAM)
 	draw_circle(at + Vector2(9, -4), 4, CREAM)
@@ -52,31 +54,51 @@ func _robot() -> void:
 	var turn: float = (minf(game.end_time * 5.0, 1.45) if lost else (game.cell.x - game.from_cell.x) * jump * 0.14)
 	draw_set_transform(foot - Vector2(0, jump * 26.0), turn, Vector2(s / squash, s * squash))
 	var f: int = game.facing
-	# spring legs
+	var line := NIGHT.darkened(0.4)
+	# hero cape, blowing behind him
+	var wind := sin(game.clock * 6.0) * 4.0
+	var back := -f * (14.0 + jump * 26.0)
+	var cape := PackedVector2Array([Vector2(-20, -60), Vector2(20, -60), Vector2(38 + back + wind, -10 - jump * 12), Vector2(back, -3 - jump * 16), Vector2(-38 + back - wind, -10 - jump * 12)])
+	draw_colored_polygon(cape, RED)
+	cape.append(cape[0])
+	draw_polyline(cape, line, 4)
+	# rocket boots
 	for side: int in [-1, 1]:
-		var zig := PackedVector2Array()
-		for i in 6:
-			zig.append(Vector2(side * 13 + (6 if i % 2 == 0 else -6), -3 - i * 5))
-		draw_polyline(zig, NIGHT, 7)
-		draw_polyline(zig, CREAM.darkened(0.25), 3)
-		box(Rect2(side * 13 - 11, -6, 22, 9), NIGHT, 4)
-	# body, arms, head
+		if jump > 0.1:
+			draw_colored_polygon(PackedVector2Array([Vector2(side * 12 - 7, 2), Vector2(side * 12 + 7, 2), Vector2(side * 12, 8 + jump * 20)]), AMBER)
+		draw_line(Vector2(side * 9, -30), Vector2(side * 12, -10), line, 13)
+		draw_line(Vector2(side * 9, -30), Vector2(side * 12, -10), CREAM.darkened(0.15), 6)
+		box(Rect2(side * 12 - 11, -16, 22, 19), TEAL, 5, line, 3)
+	# strong arms with fists
 	for side: int in [-1, 1]:
-		draw_line(Vector2(side * 20, -46), Vector2(side * 32, -36 - jump * 18), NIGHT, 9)
-		draw_circle(Vector2(side * 32, -36 - jump * 18), 7, AMBER)
-	box(Rect2(-21, -56, 42, 30), TEAL, 9, NIGHT, 4)
-	bolt(Vector2(0, -41), 0.7, AMBER)
-	draw_line(Vector2(0, -98), Vector2(-f * 5 * jump, -112), NIGHT, 4)
-	draw_circle(Vector2(-f * 5 * jump, -113), 6, RED if lost else AMBER)
-	box(Rect2(-31, -99, 62, 46), TEAL.lightened(0.18), 14, NIGHT, 4)
-	box(Rect2(-24 + f * 2, -91, 48, 29), NIGHT, 9)
+		var fist := Vector2(side * 35, -33 - jump * 22)
+		draw_line(Vector2(side * 27, -52), fist, line, 14)
+		draw_line(Vector2(side * 27, -52), fist, CREAM.darkened(0.15), 7)
+		draw_circle(fist, 9, line)
+		draw_circle(fist, 6, TEAL.lightened(0.2))
+	# wide chest, belt and emblem
+	var chest := PackedVector2Array([Vector2(-28, -61), Vector2(28, -61), Vector2(16, -27), Vector2(-16, -27)])
+	draw_colored_polygon(chest, TEAL)
+	draw_colored_polygon(PackedVector2Array([Vector2(-17, -58), Vector2(17, -58), Vector2(0, -34)]), CREAM)
+	chest.append(chest[0])
+	draw_polyline(chest, line, 4)
+	box(Rect2(-16, -31, 32, 7), AMBER, 2, line, 2)
+	bolt(Vector2(0, -49), 0.75, RED)
+	for side: int in [-1, 1]: # shoulder armour
+		oval(Vector2(side * 28, -58), Vector2(14, 11), line)
+		oval(Vector2(side * 28, -58), Vector2(10, 7), AMBER)
+	# helmet with a golden crest
 	for side: int in [-1, 1]:
-		var eye := Vector2(side * 11 + f * 5, -77)
+		draw_colored_polygon(PackedVector2Array([Vector2(side * 22, -78), Vector2(side * 38, -102), Vector2(side * 27, -70)]), AMBER)
+	draw_colored_polygon(PackedVector2Array([Vector2(f * 14, -97), Vector2(f * 6, -112), Vector2(-f * 12, -120), Vector2(-f * 34, -118), Vector2(-f * 17, -96)]), AMBER)
+	box(Rect2(-25, -101, 50, 41), TEAL.lightened(0.12), 13, line, 4)
+	box(Rect2(-14 + f * 3, -71, 28, 9), CREAM, 4)
+	box(Rect2(-20 + f * 3, -90, 40, 19), line, 6)
+	for side: int in [-1, 1]:
+		var eye := Vector2(side * 9 + f * 5, -80)
 		if lost or game.safe > Tune.safe_time - 0.35:
-			draw_line(eye - Vector2(5, 5), eye + Vector2(5, 5), RED, 3)
-			draw_line(eye - Vector2(5, -5), eye + Vector2(5, -5), RED, 3)
-		elif fmod(game.clock, 3.1) < 0.12:
-			draw_line(eye - Vector2(5, 0), eye + Vector2(5, 0), TEAL.lightened(0.5), 3)
-		else:
-			oval(eye, Vector2(4.5, 7), TEAL.lightened(0.55))
+			draw_line(eye - Vector2(4, 4), eye + Vector2(4, 4), RED, 3)
+			draw_line(eye - Vector2(4, -4), eye + Vector2(4, -4), RED, 3)
+		else: # brave, narrowed eyes
+			draw_colored_polygon(PackedVector2Array([eye + Vector2(side * 7, -5), eye + Vector2(side * 6, 4), eye + Vector2(-side * 6, 4), eye + Vector2(-side * 6, 0)]), TEAL.lightened(0.7))
 	draw_set_transform(Vector2.ZERO)

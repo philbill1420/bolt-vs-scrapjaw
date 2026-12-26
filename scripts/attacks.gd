@@ -1,6 +1,6 @@
 class_name Attacks
 extends RefCounted
-## Baron Boil's attacks. Each one only adds things to the game's `hazards` list.
+## Scrapjaw's attacks. Each one only adds things to the game's `hazards` list.
 ## A hazard waits (delay), warns in amber (warn), then hits in red.
 
 const COLS := 15
@@ -22,17 +22,16 @@ var last := ""
 func _init(owner_game) -> void:
 	game = owner_game
 
-## Starts one attack. Returns how many seconds it lasts.
-func next(p: int) -> float:
+## Starts one attack. The game waits until every hazard is gone before the next one.
+func next(p: int) -> void:
 	phase = p
 	var choices: Array = MENU[p].filter(func(a: String) -> bool: return a != last)
 	last = choices.pick_random()
-	var time: float = call(last)
+	call(last)
 	if p >= 2 and last not in ALONE:
 		aimed_cube(0.35)
 		if p == 3:
 			aimed_cube(1.0)
-	return time
 
 func warn() -> float:
 	return Tune.warn_time[phase]
@@ -40,11 +39,11 @@ func warn() -> float:
 func tiles(delay: float, warn_t: float, cells: Dictionary) -> void:
 	game.hazards.append({kind = "tiles", delay = delay, warn = warn_t, t = 0.0, cells = cells, target = 0})
 
-## A splash that picks its tiles at the last moment, where the player is.
+## A blast that picks its tiles at the last moment, where the player is.
 func aimed(delay: float, warn_t: float, radius: int) -> void:
 	game.hazards.append({kind = "tiles", delay = delay, warn = warn_t, t = 0.0, cells = {}, target = radius})
 
-## A sugar cube. side: 0 from left, 1 from right, 2 from top, 3 from bottom.
+## A scrap block. side: 0 from left, 1 from right, 2 from top, 3 from bottom.
 func cube(delay: float, warn_t: float, side: int, lane: int) -> void:
 	game.hazards.append({kind = "cube", delay = delay, warn = warn_t, t = 0.0, side = side, lane = lane,
 		speed = Tune.cube_speed[phase], pos = -1.0 if side % 2 == 0 else float(COLS if side < 2 else ROWS)})
@@ -55,16 +54,15 @@ func aimed_cube(delay: float) -> void:
 
 # --- the attacks ---
 
-## Tea splashes that follow you.
-func pour() -> float:
+## Laser blasts that follow you.
+func pour() -> void:
 	var count := 4 + phase
 	var gap := warn() * 0.72
 	for i in count:
 		aimed(i * gap, warn(), 1)
-	return count * gap + warn() * 0.4
 
-## Sugar cubes from every side. Every third one is aimed at you.
-func cubes() -> float:
+## Scrap blocks from every side. Every third one is aimed at you.
+func cubes() -> void:
 	var count := 7 + phase * 3
 	var gap := 0.30 - phase * 0.035
 	for i in count:
@@ -73,18 +71,17 @@ func cubes() -> float:
 		else:
 			var side := randi() % 4
 			cube(i * gap, warn(), side, randi() % (ROWS if side < 2 else COLS))
-	return count * gap + warn() + 0.5
 
 ## Every other row (or column), then the ones between.
-func stripes() -> float:
+func stripes() -> void:
 	var rows := randf() < 0.5
-	return _flip(func(c: Vector2i) -> int: return (c.y if rows else c.x) % 2, 3 + phase)
+	_flip(func(c: Vector2i) -> int: return (c.y if rows else c.x) % 2, 3 + phase)
 
 ## A chess board that flips.
-func checker() -> float:
-	return _flip(func(c: Vector2i) -> int: return (c.x + c.y) % 2, 3 + phase)
+func checker() -> void:
+	_flip(func(c: Vector2i) -> int: return (c.x + c.y) % 2, 3 + phase)
 
-func _flip(side_of: Callable, count: int) -> float:
+func _flip(side_of: Callable, count: int) -> void:
 	var start := randi() % 2
 	var gap := warn() * 0.85
 	for i in count:
@@ -94,18 +91,16 @@ func _flip(side_of: Callable, count: int) -> float:
 				if side_of.call(Vector2i(x, y)) == (start + i) % 2:
 					cells[Vector2i(x, y)] = true
 		tiles(i * gap, warn(), cells)
-	return count * gap + warn() * 0.4
 
 ## A big plus sign, centred on you.
-func cross() -> float:
+func cross() -> void:
 	var count := 2 + phase
 	var gap := warn() * 1.15
 	for i in count:
 		aimed(i * gap, warn(), -1)
-	return count * gap + 0.3
 
-## A wall of sugar with small gaps. Get in line with a gap!
-func wall() -> float:
+## A wall of scrap with small gaps. Get in line with a gap!
+func wall() -> void:
 	var count := 1 + int(phase >= 2) + int(phase >= 3)
 	var gap := warn() + 1.0
 	for w in count:
@@ -119,10 +114,9 @@ func wall() -> float:
 		for lane in lanes:
 			if not open.has(lane):
 				cube(w * gap, warn() + 0.35, side, lane)
-	return count * gap + 1.0
 
-## Tea floods the whole table, except a few dry islands.
-func flood() -> float:
+## Lasers cover the whole arena, except a few safe islands.
+func flood() -> void:
 	var count := 1 + int(phase >= 3)
 	var gap := warn() + 0.75
 	for i in count:
@@ -130,9 +124,8 @@ func flood() -> float:
 		for x in COLS:
 			for y in ROWS:
 				cells[Vector2i(x, y)] = true
-		for third in 3: # one dry island in each third of the table
+		for third in 3: # one safe island in each third of the arena
 			var corner := Vector2i(third * 5 + randi() % 4, randi() % (ROWS - 1))
 			for off: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 				cells.erase(corner + off)
 		tiles(i * gap, warn() + 0.6, cells)
-	return count * gap + 0.8
