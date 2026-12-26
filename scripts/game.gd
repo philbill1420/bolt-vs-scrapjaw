@@ -62,6 +62,7 @@ func _make_controls() -> void:
 	_control(&"start", [KEY_SPACE, KEY_ENTER], JOY_BUTTON_A)
 	_control(&"restart", [KEY_R], JOY_BUTTON_Y)
 	_control(&"pause", [KEY_ESCAPE, KEY_P], JOY_BUTTON_START)
+	_control(&"fullscreen", [KEY_F11, KEY_F], JOY_BUTTON_BACK)
 
 func _control(action: StringName, keys: Array, button: JoyButton, axis := JOY_AXIS_INVALID, way := 0.0) -> void:
 	if InputMap.has_action(action):
@@ -81,6 +82,10 @@ func _control(action: StringName, keys: Array, button: JoyButton, axis := JOY_AX
 		InputMap.action_add_event(action, stick)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"fullscreen") and not event.is_echo():
+		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
 	if event is InputEventScreenTouch:
 		used_touch = true
 		_touch_from = event.position

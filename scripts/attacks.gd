@@ -276,16 +276,20 @@ func bombs() -> void:
 ## Pairs of buzz saws that hunt you. A pair starts in your lane and the one next to it.
 ## Every time it turns around, it jumps two lanes towards you.
 func saws() -> void:
-	var pairs := 3 + int(level * 0.7)
+	var pairs := 3 + int(phase == NEW.size() - 1)
+	# they only get a little harder after the stage where he gets them (stage 3)
+	var later_on := clampf((phase - 2) / float(NEW.size() - 3), 0.0, 1.0)
+	var speed := Tune.cube_speed[2] * Tune.saw_speed * lerpf(1.0, Tune.saw_speed_up, later_on)
+	var warn_t := lerpf(Tune.warn_time[2], Tune.saw_last_warn, later_on) + 0.15
 	var first := randi() % 4
 	for i in pairs:
 		var side := (first + i * 2 + i / 2) % 4 # opposite sides, then the other two
 		var beside := 1 if randf() < 0.5 else -1
 		for two in 2:
-			cube(i * Tune.saw_gap, warn() + 0.15, side, 0, "saw")
+			cube(i * Tune.saw_gap, warn_t, side, 0, "saw")
 			var h: Dictionary = game.hazards.back()
-			h.back = Tune.saw_turns + int(level >= 2.5)
-			h.speed *= Tune.saw_speed
+			h.back = Tune.saw_turns
+			h.speed = speed
 			h.beside = beside * two
 			h.step = 2 * beside
 

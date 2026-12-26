@@ -3,7 +3,7 @@
 You are Bolt, a small robot hero with a cape. Scrapjaw is a giant evil robot. Good luck.
 
 ## Play
-- **In your browser:** https://philbill1420.github.io/bolt-vs-scrapjaw/
+- **In your browser:** https://philbill1420.github.io/bolt-vs-scrapjaw/ (the first time takes a while: if the browser says "page unresponsive", press Wait)
 - **Windows and Linux:** https://github.com/philbill1420/bolt-vs-scrapjaw/releases
 - **Found a bug or have an idea?** https://github.com/philbill1420/bolt-vs-scrapjaw/issues/new/choose
 
@@ -18,6 +18,6 @@ You are Bolt, a small robot hero with a cape. Scrapjaw is a giant evil robot. Go
 - Every stage is a checkpoint. Lose, and you try that stage again with 3 hearts.
 
 ## Controls
-- **Keyboard:** arrows or WASD to hop (one press, one hop: mash!), Space to start, R to start over after you lose, Esc to pause
+- **Keyboard:** arrows or WASD to hop (one press, one hop: mash!), Space to start, R to start over after you lose, Esc to pause, F11 or F for fullscreen
 - **Gamepad:** D-pad or left stick, A to start, Start to pause
 - **Phone:** slide your finger to hop (one slide, one hop), tap to start

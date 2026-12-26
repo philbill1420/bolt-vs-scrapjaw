@@ -25,7 +25,9 @@ extends Node
 @export var wave_reach := 3 ## The gap is never more hops away from you than this.
 @export var saw_gap := 0.55 ## Seconds between two pairs of saws. Smaller = harder.
 @export var saw_turns := 1 ## How many times a saw turns around to hunt you.
-@export var saw_speed := 1.05 ## Saw speed. 1 = as fast as a gear.
+@export var saw_speed := 1.05 ## How fast the saws are. Bigger = faster.
+@export var saw_speed_up := 1.2 ## How much faster they are in the last stage than in stage 3. 1.2 = 20% faster.
+@export var saw_last_warn := 0.65 ## Seconds of warning before a saw comes, in the last stage.
 @export var laser_speed := 0.675 ## Speed of the laser eyes that chase you. 1 = the very first speed.
 @export var ring_time := 1.5 ## Time before each ring of the fist slam hits. Bigger = easier.
 @export var half_wipes := 4 ## How many half wipes in a row in the last stage.

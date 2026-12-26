@@ -8,6 +8,9 @@
 - Changed: Scrapjaw has thick arms and moves his whole body to reach you.
 - Changed: the many eye lasers are gone. He pounds with his fists and the floor bursts.
 - Changed: each fire wave has only one gap, 2 tiles wide.
+- Changed: the web page starts faster the first time.
+- Changed: buzz saws only get a little harder in later stages.
+- Added: fullscreen with F11 or F.
 - Fixed: bouncing gears no longer disappear in the middle of a flip.
 - Changed: the giant arm sweep is one swing, and 50% faster.
 - Changed: bouncing gears stay slow, at most 25% faster in the last stage.

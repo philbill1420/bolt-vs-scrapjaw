@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+WebFast="*res://scripts/web_fast.gd"
 Tune="*res://scripts/tune.gd"
 Sfx="*res://scripts/sfx.gd"
 
@@ -32,5 +33,6 @@ window/stretch/aspect="expand"
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
+limits/opengl/max_renderable_lights=8
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
