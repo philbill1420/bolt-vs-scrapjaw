@@ -2,8 +2,8 @@ extends Node3D
 ## Sparks, smoke, dust, laser beams, lightning and flashes of light.
 ## This must be the first child, so beams are cleared before others draw them.
 
-const SPARKS := 320
-const PUFFS := 140
+const SPARKS := 420
+const PUFFS := 240
 var game
 var bits: Array[Dictionary] = []
 var puffs: Array[Dictionary] = []
@@ -169,11 +169,13 @@ func _process(delta: float) -> void:
 			list[i].left -= delta
 			if list[i].left <= 0.0:
 				list.remove_at(i)
+	var low := Vector2(game.arena.position) - Vector2(7.6, 4.1)
+	var high := Vector2(game.arena.end) - Vector2(7.4, 3.9)
 	for i in bits.size():
 		var b := bits[i]
 		b.speed.y -= 20.0 * delta
 		b.at += b.speed * delta
-		if b.at.y < 0.05 and b.speed.y < 0.0 and absf(b.at.x) < 7.6 and absf(b.at.z) < 4.1:
+		if b.at.y < 0.05 and b.speed.y < 0.0 and b.at.x > low.x and b.at.x < high.x and b.at.z > low.y and b.at.z < high.y:
 			b.speed *= Vector3(0.6, -0.45, 0.6)
 			b.at.y = 0.05
 		var long: float = clampf(b.speed.length() * 0.035, 0.05, 0.4)
@@ -190,7 +192,7 @@ func _process(delta: float) -> void:
 	_puff_mesh.visible_instance_count = puffs.size()
 	_ring_t = minf(1.0, _ring_t + delta * 2.2)
 	_ring.visible = _ring_t < 1.0
-	_ring.scale = Vector3(1.0 + _ring_t * 15.0, 1.0, 1.0 + _ring_t * 15.0)
+	_ring.scale = Vector3(1.0 + _ring_t * 19.0, 1.0, 1.0 + _ring_t * 19.0)
 	for z in zaps:
 		var last: Vector3 = z.from
 		for i in range(1, 9):

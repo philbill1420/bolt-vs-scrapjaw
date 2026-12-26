@@ -5,8 +5,6 @@ var game
 var eye := Camera3D.new()
 var _shake := Vector3.ZERO
 var _alarm: Array[OmniLight3D] = []
-const EYE_AT := Vector3(0, 15.6, 15.4)
-const LOOK_AT := Vector3(0, 1.05, -2.1)
 const VIEW := 34.0
 
 func _ready() -> void:
@@ -34,7 +32,7 @@ func _ready() -> void:
 	air.glow_hdr_threshold = 0.95
 	air.fog_enabled = true
 	air.fog_light_color = Color("1a1626")
-	air.fog_density = 0.012
+	air.fog_density = 0.009
 	var world := WorldEnvironment.new()
 	world.environment = air
 	add_child(world)
@@ -46,7 +44,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.4
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
 	var cool := DirectionalLight3D.new() # blue light from the front, no shadow
 	cool.rotation_degrees = Vector3(-18, 30, 0)
@@ -56,8 +54,7 @@ func _ready() -> void:
 
 	add_child(eye)
 	eye.fov = VIEW
-	eye.far = 90.0
-	eye.look_at_from_position(EYE_AT, LOOK_AT)
+	eye.far = 140.0
 	eye.make_current()
 
 	# the hall
@@ -84,16 +81,34 @@ func _ready() -> void:
 	Kit.part(self, Kit.block(Vector3(70, 1, 50), 0.1), wall, Vector3(0, -5, 0))
 
 func _process(_delta: float) -> void:
-	# keep the whole arena on screen on tall phones too
-	var view := get_viewport().get_visible_rect().size
-	var wide := view.x / view.y
-	eye.fov = VIEW if wide > 16.0 / 9.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(VIEW / 2.0)) * (16.0 / 9.0) / wide))
+	_look()
 	if get_tree().paused:
 		return
 	var t: float = game.clock
 	var power: float = game.shake_power * 0.011 * Tune.shake
 	_shake = Vector3(sin(t * 83.0) + sin(t * 47.0), sin(t * 71.0) + sin(t * 59.0), 0) * power
-	var drift := Vector3(sin(t * 0.31) * 0.12, sin(t * 0.23) * 0.08, 0)
-	eye.look_at_from_position(EYE_AT + drift + _shake, LOOK_AT + _shake * 0.6)
 	for i in 2:
-		_alarm[i].light_energy = 0.8 + game.phase * 0.7 + 0.5 * sin(t * (1.5 + game.phase) + i * PI)
+		_alarm[i].light_energy = 0.8 + game.phase * 0.3 + 0.5 * sin(t * (1.5 + game.phase * 0.4) + i * PI)
+
+## Moves the camera just far enough back to show the whole arena and Scrapjaw, on every screen shape.
+func _look() -> void:
+	var edge: Vector3 = $Floor.edge
+	if edge == Vector3.ZERO:
+		return
+	var deep := edge.z + 4.0
+	var turn := Basis.from_euler(Vector3(-deg_to_rad(lerpf(39.0, 47.0, clampf((deep - 5.0) / 7.0, 0.0, 1.0))), 0, 0))
+	var view := get_viewport().get_visible_rect().size
+	var tall := tan(deg_to_rad(VIEW / 2.0))
+	var side := tall * view.x / view.y * 0.97
+	var above := tall * 0.98
+	var below := tall * 0.92 # room for the health bar
+	var most := Vector4.ONE * -INF
+	for p: Vector3 in [Vector3(edge.x - 0.7, 0, -4.5), Vector3(edge.y + 0.7, 0, -4.5), Vector3(edge.x - 0.7, -0.5, edge.z + 0.6), Vector3(edge.y + 0.7, -0.5, edge.z + 0.6),
+			Vector3(-6.4, 2.5, -7), Vector3(6.4, 2.5, -7), Vector3(-4.5, 6.3, -7.5), Vector3(4.5, 6.3, -7.5), Vector3(0, 6.0, -5.8)]:
+		var q := p * turn # the place as the camera sees it
+		most = Vector4(maxf(most.x, q.x + side * q.z), maxf(most.y, -q.x + side * q.z), maxf(most.z, q.y + above * q.z), maxf(most.w, -q.y + below * q.z))
+	var back := maxf((most.x + most.y) / (2.0 * side), (most.z + most.w) / (above + below))
+	var spot := Vector3((most.x - most.y) / 2.0, (most.z - above * back + below * back - most.w) / 2.0, back)
+	var t: float = game.clock
+	spot += Vector3(sin(t * 0.31) * 0.12, sin(t * 0.23) * 0.08, 0) + _shake
+	eye.transform = Transform3D(turn, turn * spot)

@@ -2,14 +2,15 @@ extends Node2D
 ## The rules: hopping, sparks, hits, phases, winning and losing.
 
 enum State { TITLE, FIGHT, LOSE, WIN }
-const COLS := 15
-const ROWS := 8
+const COLS := 15 ## The most tiles the floor can ever have.
+const ROWS := 12
 const SCREEN := Vector2(1152, 648)
 const START_OVER := Rect2(436, 508, 280, 46) ## The "start over" button on the lose screen.
 const DIRS := {&"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
 
 var state := State.TITLE
-var cell := Vector2i(7, 5) ## The tile you are on. Only this tile can be hit.
+var arena := Rect2i(4, 0, 8, 5) ## The tiles you can stand on. Grows every stage.
+var cell := Vector2i(8, 2) ## The tile you are on. Only this tile can be hit.
 var from_cell := cell
 var hop_t := 1.0 ## 0 = hop starts, 1 = landed.
 var facing := 1
@@ -17,12 +18,13 @@ var hearts := 3
 var safe := 0.0
 var hazards: Array[Dictionary] = []
 var attacks: Attacks
-var phase := 0 ## The stage you are in (0 to 3). Also your checkpoint when you lose.
+var phase := 0 ## The stage you are in (0 to 7). Also your checkpoint when you lose.
 var zaps := 0 ## Zaps in this phase.
 var total_zaps := 0
 var spark := Vector2i(-1, -1)
 var spark_wait := 0.0
 var rest := 0.0
+var healed := 0.0 ## Time left to show the heart you got back.
 var anger := 0.0 ## Time left in the tantrum between phases.
 var time := 0.0
 var clock := 0.0
@@ -45,6 +47,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	randomize()
 	attacks = Attacks.new(self)
+	arena = arena_for(0)
 	_make_controls()
 	_load_stats()
 
@@ -100,10 +103,23 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.FIGHT and DisplayServer.get_name() != "headless" and not has_meta("robot"):
 		get_tree().paused = true
 
+func last_stage() -> int:
+	return Tune.zaps_needed.size() - 1
+
+## One tile wider and one tile deeper every stage. The back row never moves, because Scrapjaw is there.
+func arena_for(stage: int) -> Rect2i:
+	var size := (Tune.start_size + Vector2i(stage, stage)).min(Vector2i(COLS, ROWS))
+	return Rect2i(Vector2i((COLS + 1 - size.x) / 2, 0), size)
+
+## Where one of his hands rests on the edge, as a place in the 3D world.
+func grip_x(hand: int) -> float:
+	return arena.position.x + arena.size.x / 2.0 - 7.5 + hand * minf(5.7, arena.size.x / 2.0 - 1.0)
+
 ## Starts at a stage. 0 = a new run from the beginning.
 func start_fight(stage := 0) -> void:
 	state = State.FIGHT
-	cell = Vector2i(7, 5)
+	arena = arena_for(stage)
+	cell = arena.position + arena.size / 2
 	from_cell = cell
 	hop_t = 1.0
 	hearts = Tune.hearts
@@ -121,6 +137,8 @@ func start_fight(stage := 0) -> void:
 		comebacks += 1
 	end_time = 0.0
 	anger = 0.0
+	attacks.last = ""
+	healed = 0.0
 	rest = 1.6
 	spark = Vector2i(-1, -1)
 	spark_wait = 0.3
@@ -128,7 +146,7 @@ func start_fight(stage := 0) -> void:
 	_touch_done = true
 	stats.tries += 1
 	Sfx.play("phase")
-	Sfx.music(true, 1.0 + phase * 0.07)
+	Sfx.music(true, 1.0 + phase * 0.03)
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
@@ -144,6 +162,7 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	safe = maxf(0.0, safe - delta)
+	healed = maxf(0.0, healed - delta)
 	_hop(delta)
 	_sparks(delta)
 	if state == State.FIGHT:
@@ -169,7 +188,7 @@ func _hop(delta: float) -> void:
 	if dir.x != 0:
 		facing = dir.x
 	var to := cell + dir
-	if to.x < 0 or to.y < 0 or to.x >= COLS or to.y >= ROWS:
+	if not arena.has_point(to):
 		return
 	from_cell = cell
 	cell = to
@@ -183,7 +202,7 @@ func _sparks(delta: float) -> void:
 		spark_wait -= delta
 		if spark_wait <= 0.0:
 			while true:
-				spark = Vector2i(randi() % COLS, randi() % ROWS)
+				spark = attacks.any_cell()
 				var far := absi(spark.x - cell.x) + absi(spark.y - cell.y)
 				if far >= Tune.spark_distance:
 					break
@@ -202,16 +221,21 @@ func _sparks(delta: float) -> void:
 	if zaps < Tune.zaps_needed[phase]:
 		return
 	hazards.clear()
-	if phase == 3:
+	if phase == last_stage():
 		_finish(true)
 		return
 	phase += 1
+	arena = arena_for(phase)
+	if hearts < Tune.max_hearts:
+		hearts = mini(hearts + Tune.heal, Tune.max_hearts)
+		healed = 1.7
+		fx.burst(Kit.at(cell, 1.0), Color(1.0, 0.35, 0.3), 30, 0.8)
 	zaps = 0
-	anger = 1.7
-	rest = 1.7
+	anger = 2.2 # time to see his new part
+	rest = 1.9
 	shake_power = 16.0
 	Sfx.play("phase", 1.0 + phase * 0.08)
-	Sfx.music(true, 1.0 + phase * 0.07)
+	Sfx.music(true, 1.0 + phase * 0.03)
 
 func _boss(delta: float) -> void:
 	anger = maxf(0.0, anger - delta)
@@ -237,15 +261,15 @@ func _run_hazards(delta: float) -> void:
 				h.cells = _aim(h.target)
 				h.center = cell
 				if h.by == "fist": # he uses the arm that is closest
-					if cell.x > 9:
+					if cell.x > arena.position.x + arena.size.x * 0.62:
 						h.hand = 1
-					elif cell.x < 5:
+					elif cell.x < arena.position.x + arena.size.x * 0.38:
 						h.hand = -1
 				if h.has("rings"):
 					_add_rings(h)
 			if h.kind == "palm":
 				_aim_palm(h)
-			born.append(&"warn")
+			born.append(&"missile" if h.by == "missile" else &"warn")
 		var before: float = h.t
 		h.t += delta
 		var hot := false
@@ -256,12 +280,14 @@ func _run_hazards(delta: float) -> void:
 					shake_power = maxf(shake_power, 13.0)
 					fx.dust(Kit.at(h.center), 1.25)
 				else:
-					Sfx.play({"roar": "roar", "mouth": "laser"}.get(h.by, "slam"), randf_range(1.15, 1.3) if h.by in ["pound", "ground"] else 1.0)
+					Sfx.play({"roar": "roar", "mouth": "laser", "missile": "boom", "bomb": "boom"}.get(h.by, "slam"), randf_range(1.15, 1.3) if h.by in ["pound", "ground", "crack"] else randf_range(0.92, 1.08))
 					shake_power = maxf(shake_power, 8.0 if h.by == "pound" else 5.0)
 					if h.by == "pound":
-						fx.dust(Vector3(h.hand * 5.7, 0.2, -4.3), 0.8)
+						fx.dust(Vector3(grip_x(h.hand), 0.2, -4.3), 0.8)
 					elif h.by == "roar":
 						fx.wave(Vector3(0, 0.3, -4.2))
+					elif h.by in ["missile", "bomb"]:
+						fx.dust(Kit.at(h.center), 0.7)
 					fx.splash(h.cells)
 			hot = h.t >= h.warn and h.t < h.warn + Tune.hit_time and h.cells.has(cell)
 			# a fist needs a moment to lift off again, but it cannot hurt you then
@@ -290,52 +316,68 @@ func _run_hazards(delta: float) -> void:
 					hazards.erase(h)
 		elif h.t >= h.warn:
 			if before < h.warn:
-				born.append(&"cube")
+				born.append(&"saw" if h.by == "saw" else &"cube")
 			h.pos += h.speed * delta * (1.0 if h.side % 2 == 0 else -1.0)
 			var lane := cell.y if h.side < 2 else cell.x
 			var along := cell.x if h.side < 2 else cell.y
 			hot = lane == h.lane and absf(h.pos - along) < 0.6
-			if h.pos < -1.5 or h.pos > (COLS if h.side < 2 else ROWS) + 0.5:
-				hazards.erase(h)
+			var low := arena.position.x if h.side < 2 else arena.position.y
+			var high := arena.end.x if h.side < 2 else arena.end.y
+			if h.pos < low - 1.5 or h.pos > high + 0.5:
+				if h.back > 0: # a saw turns around and takes the next lane
+					h.back -= 1
+					h.lane = next_lane(h)
+					h.side = h.side + 1 if h.side % 2 == 0 else h.side - 1
+					Sfx.play("saw", randf_range(1.0, 1.15))
+				else:
+					hazards.erase(h)
 		if hot and safe <= 0.0:
-			_hurt({"cube": "scrap", "palm": "hand"}.get(h.kind, "fist" if h.get("by") == "fist" else ("laser" if h.get("by") in ["mouth", "stare"] else "burst")))
+			_hurt({"saw": "saw", "toss": "scrap", "push": "scrap", "clap": "hand", "swipe": "hand", "fist": "fist", "mouth": "laser", "stare": "laser", "missile": "missile", "bomb": "bomb"}.get(h.by, "burst"))
 			if state != State.FIGHT:
 				return
 	if &"warn" in born:
-		Sfx.play("warn", 0.9 + phase * 0.08)
+		Sfx.play("warn", 0.9 + phase * 0.035)
+	if &"missile" in born:
+		Sfx.play("missile", randf_range(0.9, 1.15))
+	if &"saw" in born:
+		Sfx.play("saw", randf_range(0.9, 1.05))
 	if &"cube" in born:
 		Sfx.play("cube", randf_range(0.9, 1.1))
+
+## The lane where a saw comes back.
+func next_lane(h: Dictionary) -> int:
+	var low := arena.position.y if h.side < 2 else arena.position.x
+	var high := arena.end.y if h.side < 2 else arena.end.x
+	var lane: int = h.lane + h.step
+	return lane if lane >= low and lane < high else h.lane - h.step
 
 ## The shock after a fist: rings that hit one after the other, further and further out.
 func _add_rings(fist: Dictionary) -> void:
 	for ring in range(1, 8):
-		var cells := {}
-		for x in COLS:
-			for y in ROWS:
-				var away := maxi(absi(x - fist.center.x), absi(y - fist.center.y))
-				if away == ring * 2 or away == ring * 2 + 1:
-					cells[Vector2i(x, y)] = true
+		var cells := attacks.pick(func(c: Vector2i) -> bool:
+			var away: Vector2i = (c - fist.center).abs()
+			return maxi(away.x, away.y) / 2 == ring)
 		if not cells.is_empty():
 			hazards.append({kind = "tiles", delay = ring * 0.24, warn = fist.warn, t = 0.0, cells = cells, target = 0, by = "ground", center = fist.center, hand = 1})
 
 func _aim_palm(h: Dictionary) -> void:
-	h.top = clampi(cell.y - h.rows / 2, 0, ROWS - h.rows)
+	h.top = clampi(cell.y - h.rows / 2, 0, arena.size.y - h.rows)
 	if h.by == "clap": # both hands arrive at the same moment
 		h.stop = cell.x + (-0.5 if h.side == 0 else 0.5)
 		h.speed = absf(h.stop - h.pos) / 0.42
 	else: # the arm comes from Scrapjaw, so the safe rows are always at the front
 		h.top = 0
-		h.stop = COLS + 1.0 if h.side == 0 else -2.0
+		h.stop = arena.end.x + 1.0 if h.side == 0 else arena.position.x - 2.0
 
+## Tiles around you. radius -1 = a plus over the whole arena, -2 = a small plus.
 func _aim(radius: int) -> Dictionary:
-	var cells := {}
-	for x in COLS:
-		for y in ROWS:
-			var away := Vector2i(absi(x - cell.x), absi(y - cell.y))
-			# radius -1 means the big plus sign
-			if (radius < 0 and (away.x == 0 or away.y == 0)) or (radius >= 0 and maxi(away.x, away.y) <= radius):
-				cells[Vector2i(x, y)] = true
-	return cells
+	return attacks.pick(func(c: Vector2i) -> bool:
+		var away := (c - cell).abs()
+		if radius == -1:
+			return away.x == 0 or away.y == 0
+		if radius == -2:
+			return away.x + away.y <= 1
+		return maxi(away.x, away.y) <= radius)
 
 func _hurt(by: String) -> void:
 	hearts -= 1

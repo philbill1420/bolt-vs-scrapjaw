@@ -21,6 +21,13 @@ var _open := Spring.new(Vector3.ZERO, 3.4, 0.5)
 var _was_hurt := 0.0
 var _power := 1.0
 var _smoke := 0.0
+var pods := {} ## Missile launchers behind his shoulders.
+var _aim_pods := 0.0
+var _spin := 0.0
+var racks := {} ## Bomb racks at his sides.
+var _gear := {} ## Every extra part, by the move it belongs to.
+var _grown := {} ## A spring for each move: 0 = part hidden, 1 = part out.
+var _blades: Array[Node3D] = []
 var _tick := 0.0
 
 # What he is doing now. 0 = nothing, 1 = about to fire.
@@ -49,6 +56,7 @@ func _ready() -> void:
 		add_child(arm)
 		arm.build(s, steel, dark, paint, chrome, _hot)
 		arms[s] = arm
+	_build_gear(steel, dark, paint, chrome)
 
 func _build_body(steel: Material, dark: Material, paint: Material, chrome: Material) -> void:
 	Kit.part(body, Kit.plate([Vector2(-3.0, 3.6), Vector2(3.0, 3.6), Vector2(3.6, 2.6), Vector2(2.2, -1.5), Vector2(-2.2, -1.5), Vector2(-3.6, 2.6)], 2.4, 0.25), dark)
@@ -81,6 +89,89 @@ func _build_body(steel: Material, dark: Material, paint: Material, chrome: Mater
 	_core_light.light_color = Color(1.0, 0.3, 0.1)
 	_core_light.omni_range = 6.0
 	Kit.part(body, Kit.rod(0.75, 0.95, 1.3), dark, Vector3(0, 3.8, 0.1))
+
+## Parts that come out of his body at the checkpoints, one kind for each new move.
+func _build_gear(steel: Material, dark: Material, paint: Material, chrome: Material) -> void:
+	for s: int in [-1, 1]:
+		# missile launcher, folds up when he uses it
+		var pod := Kit.joint(body, Vector3(s * 3.9, 3.6, -1.1))
+		pods[s] = pod
+		_add("missiles", pod)
+		Kit.part(pod, Kit.rod(0.2, 0.2, 1.6), chrome, Vector3(0, -0.7, 0))
+		Kit.part(pod, Kit.block(Vector3(1.7, 1.15, 1.7), 0.14), dark, Vector3(0, 0.55, 0))
+		Kit.part(pod, Kit.block(Vector3(1.8, 0.25, 1.8), 0.08), paint, Vector3(0, 0.75, 0))
+		for i in 4:
+			var hole := Vector3((i % 2 - 0.5) * 0.75, 1.12, (i / 2 - 0.5) * 0.75)
+			Kit.part(pod, Kit.rod(0.29, 0.29, 0.12), chrome, hole)
+			Kit.part(pod, Kit.rod(0.0, 0.2, 0.34, 12), _hot, hole + Vector3(0, 0.12, 0))
+		# buzz saws on the outside of his shoulders
+		var arm_ := Kit.joint(_pads[s], Vector3(s * 1.1, 0.9, 1.35))
+		_add("saws", arm_)
+		Kit.part(arm_, Kit.rod(0.16, 0.16, 1.0), chrome, Vector3(0, 0, -0.4), Vector3(90, 0, 0))
+		var disc := Kit.joint(arm_, Vector3(0, 0, 0.15))
+		_blades.append(disc)
+		Kit.part(disc, Kit.rod(0.85, 0.85, 0.12, 28), chrome, Vector3.ZERO, Vector3(90, 0, 0))
+		for i in 12:
+			var a := TAU * i / 12.0
+			Kit.part(disc, Kit.plate([Vector2(-0.2, -0.1), Vector2(0.22, -0.1), Vector2(0.18, 0.32)], 0.1, 0.01), chrome, Vector3(cos(a), sin(a), 0) * 0.87, Vector3(0, 0, rad_to_deg(a) - 90.0))
+		Kit.part(disc, Kit.rod(0.26, 0.26, 0.24, 6), _hot, Vector3.ZERO, Vector3(90, 0, 0))
+		# laser cannons next to his eyes
+		var gun := Kit.joint(head, Vector3(s * 1.62, 0.5, 0.75))
+		_add("chase", gun)
+		Kit.part(gun, Kit.block(Vector3(0.5, 0.5, 0.9), 0.12), dark)
+		Kit.part(gun, Kit.rod(0.2, 0.26, 0.9), chrome, Vector3(0, 0, 0.6), Vector3(90, 0, 0))
+		Kit.part(gun, Kit.ball(0.19), _eye_paint, Vector3(0, 0, 1.05))
+		# bomb racks on his chest
+		var rack := Kit.joint(body, Vector3(s * 1.75, 0.35, 1.75))
+		racks[s] = rack
+		_add("bombs", rack)
+		Kit.part(rack, Kit.block(Vector3(1.5, 0.25, 0.9), 0.08), dark, Vector3(0, -0.4, 0))
+		Kit.part(rack, Kit.block(Vector3(1.5, 0.12, 0.12), 0.04), chrome, Vector3(0, 0.1, 0.42))
+		for i in 2:
+			var at := Vector3((i - 0.5) * 0.74, 0.05, 0.05)
+			Kit.part(rack, Kit.ball(0.36), dark, at)
+			Kit.part(rack, Kit.rod(0.375, 0.375, 0.1, 24), _hot, at)
+		_add("swipe", arms[s].add_blades(chrome, _hot))
+		_add("cracks", arms[s].add_hammer(steel, _hot))
+		# last stage: glowing power wings
+		var wing := Kit.joint(body, Vector3(s * 1.3, 2.8, -1.5))
+		_add("halves", wing)
+		for i in 4:
+			var turn := Vector3(0, 0, -s * (14.0 + i * 21.0))
+			var blade := Kit.joint(wing)
+			blade.rotation_degrees = turn
+			var tall := 5.4 - i * 0.55
+			Kit.part(blade, Kit.plate([Vector2(-0.3, 1.0), Vector2(0.3, 1.0), Vector2(0.38, tall - 1.0), Vector2(0, tall), Vector2(-0.38, tall - 1.0)], 0.22, 0.05), dark)
+			Kit.part(blade, Kit.block(Vector3(0.18, tall - 2.2, 0.3), 0.05), _hot, Vector3(0, tall / 2.0 + 0.1, 0))
+
+func _add(move: String, part: Node3D) -> void:
+	if not _gear.has(move):
+		_gear[move] = []
+		_grown[move] = Spring.new(Vector3.ZERO, 2.4, 0.42)
+	_gear[move].append(part)
+
+## New parts burst out of him at a checkpoint. They fold away when a new run starts.
+func _grow_gear(delta: float) -> void:
+	for move: String in _gear:
+		var on: bool = game.attacks.has(move)
+		var spring: Spring = _grown[move]
+		# wait a moment, so you are looking at him when it happens
+		if on and game.anger > 1.7:
+			on = false
+		if on and spring.pos.x < 0.02 and spring.speed.x < 0.1:
+			for part: Node3D in _gear[move]:
+				if game.state == game.State.FIGHT:
+					game.fx.burst(part.global_position, Color(1.0, 0.65, 0.25), 24, 1.0)
+					game.fx.puff(part.global_position, Vector3(0, 1.5, 1), 2.0, 0.8, Color(0.7, 0.66, 0.64, 0.5))
+			if game.state == game.State.FIGHT:
+				Sfx.play("slam", 1.35)
+				_bob.kick(Vector3(0, -2.5, 0))
+		var size := maxf(0.001, spring.follow(Vector3.ONE * float(on), delta).x)
+		for part: Node3D in _gear[move]:
+			part.visible = size > 0.02
+			part.scale = Vector3.ONE * size
+	for b in _blades:
+		b.rotation.z -= delta * (4.0 + 22.0 * _spin)
 
 func _build_head(steel: Material, dark: Material, paint: Material, chrome: Material) -> void:
 	body.add_child(head)
@@ -124,6 +215,8 @@ func _read_moves() -> void:
 	mouth = 0.0
 	roar = 0.0
 	push = 0.0
+	_aim_pods = 0.0
+	_spin = 0.0
 	knock = {-1: 0.0, 1: 0.0}
 	stare = {}
 	fired.clear()
@@ -147,7 +240,14 @@ func _read_moves() -> void:
 			"push":
 				if h.t < h.warn:
 					push = maxf(push, full)
-			"toss":
+			"crack":
+				if h.t < h.warn:
+					push = maxf(push, full)
+			"missile":
+				if h.t < h.warn:
+					_aim_pods = 1.0
+			"toss", "saw":
+				_spin = maxf(_spin, float(h.by == "saw"))
 				var s := -1 if h.side == 0 or (h.side > 1 and h.lane < 7) else 1
 				if h.t < h.warn:
 					knock[s] = maxf(knock[s], full)
@@ -174,7 +274,7 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
 	_read_moves()
 	var t: float = game.clock
-	var mad: float = game.phase / 3.0
+	var mad: float = float(game.phase) / game.last_stage()
 	var rage: bool = game.anger > 0.0
 	var beaten: bool = game.state == game.State.WIN
 	var dying: float = game.end_time if beaten else 0.0
@@ -257,6 +357,9 @@ func _process(delta: float) -> void:
 	_eye_paint.emission = Color(1.0, 0.16, 0.05).lerp(Color(1.0, 0.7, 0.35), eyes * 0.8)
 	_core_light.light_energy = (1.0 + mad * 1.5) * pulse * _power + game.boss_hurt * 5.0
 	_mouth_light.light_energy = lerpf(_mouth_light.light_energy, (mouth * 1.8 + roar * 2.4 + (3.0 if rage else 0.0) + (4.0 if not fired.is_empty() else 0.0)) * _power, Kit.ease_to(20.0, delta))
+	for s: int in [-1, 1]:
+		pods[s].position.y = lerpf(pods[s].position.y, 3.1 + 1.0 * _aim_pods, Kit.ease_to(9.0, delta))
+	_grow_gear(delta)
 	_smoke_pipes(delta, mad + (1.5 if rage else 0.0))
 	for s: int in [-1, 1]:
 		_act(s, delta, rage, beaten)
@@ -271,7 +374,7 @@ func _act(s: int, delta: float, rage: bool, beaten: bool) -> void:
 	var h: Dictionary = job[s]
 	var up := 0.0
 	# resting: the hand grips the edge of the arena, fingers over it
-	var goal := Vector3(s * 5.7, 0.72 + 0.04 * sin(t * 1.5 + s), -4.75)
+	var goal := Vector3(game.grip_x(s), 0.72 + 0.04 * sin(t * 1.5 + s), -4.75)
 	var face := Basis.from_euler(Vector3(-1.45, s * 0.12, 0))
 	var grip := 0.38 + 0.12 * maxf(0.0, sin(t * 2.3 + s * 1.4))
 	var speed := 2.1
@@ -350,6 +453,11 @@ func _act(s: int, delta: float, rage: bool, beaten: bool) -> void:
 		if exact and randf() < delta * 60.0:
 			game.fx.burst(Kit.at(Vector2(x, randf() * h.rows), 0.1), Color(1.0, 0.65, 0.25), 2, 0.7)
 	arm.reach(shoulder, goal, face, grip, speed, delta, exact, elbow)
+	if arm.loose: # rocket hand!
+		var tail: Vector3 = arm.hand.transform * Vector3(0, 2.0, 0)
+		game.fx.burst(tail, Color(1.0, 0.6, 0.2), 1, 0.5)
+		if randf() < delta * 40.0:
+			game.fx.puff(tail, Vector3(0, 0.8, 0), 0.9, 0.45, Color(0.45, 0.42, 0.42, 0.4))
 	_pads[s].rotation.z = lerpf(_pads[s].rotation.z, s * clampf((arm.move.pos.y - 1.0) * 0.09, -0.1, 0.45), Kit.ease_to(8.0, delta))
 
 func _shoot(delta: float) -> void:

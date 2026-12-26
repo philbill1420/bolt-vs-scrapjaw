@@ -3,10 +3,11 @@ extends SceneTree
 ## godot --headless --audio-driver Dummy --fixed-fps 60 -s res://tools/autoplay.gd -- seconds=120 seed=1 react=0.25 shots=1
 ## taps = how many times a second it can press a key (people: about 7).
 ## react = how many seconds late the robot notices an attack (people: about 0.25).
+## stage = where it starts (0 = the first stage).
 ## god=1 = the robot cannot lose, to look at every phase.
 
 const STEP := 0.05
-var opt := {seconds = 120.0, seed = 1.0, react = 0.25, shots = 0.0, god = 0.0, taps = 7.0}
+var opt := {seconds = 120.0, seed = 1.0, react = 0.25, shots = 0.0, god = 0.0, taps = 7.0, stage = 0.0}
 var game
 var tune
 var ran := 0.0
@@ -41,7 +42,7 @@ func _process(delta: float) -> bool:
 			_shot("title")
 		if ran > 0.8:
 			seed(int(opt.seed))
-			game.start_fight()
+			game.start_fight(int(opt.stage))
 		return false
 	if game.state >= 2:
 		if ended < 0.0:
@@ -94,6 +95,15 @@ func _hot(c: Vector2i, ahead: float) -> bool:
 				var pos: float = h.pos + h.speed * run * (1.0 if h.side % 2 == 0 else -1.0)
 				if absf(pos - (c.x if h.side < 2 else c.y)) < 1.0 and t > h.warn - 0.05:
 					return true
+			elif h.back > 0 and t > h.warn and game.next_lane(h) == lane: # a saw on its way back
+				var low: int = game.arena.position.x if h.side < 2 else game.arena.position.y
+				var high: int = game.arena.end.x if h.side < 2 else game.arena.end.y
+				var go: float = h.speed * (t - maxf(h.warn, h.t))
+				var left: float = high + 0.5 - h.pos if h.side % 2 == 0 else h.pos - low + 1.5
+				if go > left - 1.0:
+					var spot: float = high + 0.5 - (go - left) if h.side % 2 == 0 else low - 1.5 + (go - left)
+					if absf(spot - (c.x if h.side < 2 else c.y)) < 1.1:
+						return true
 		elif h.kind == "palm":
 			if c.y >= h.top and c.y < h.top + h.rows and t > h.warn - 0.05:
 				var moved: float = h.speed * (t - maxf(h.warn, h.t))
@@ -111,7 +121,7 @@ func _think() -> void:
 	var hop: float = maxf(tune.hop_time + 0.03, 1.0 / opt.taps)
 	var dirs := {&"": Vector2i.ZERO, &"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
 	var edge := {game.cell: &""}
-	var goal: Vector2i = game.spark if game.spark.x >= 0 else Vector2i(7, 4)
+	var goal: Vector2i = game.spark if game.spark.x >= 0 else game.arena.position + game.arena.size / 2
 	var best := &""
 	var best_score := INF
 	for depth in range(1, 11):
@@ -119,7 +129,7 @@ func _think() -> void:
 		for c: Vector2i in edge:
 			for name: StringName in dirs:
 				var to: Vector2i = c + dirs[name]
-				if to.x < 0 or to.y < 0 or to.x > 14 or to.y > 7 or grown.has(to):
+				if not game.arena.has_point(to) or grown.has(to):
 					continue
 				if _hot(to, (depth - 1) * hop) or _hot(to, (depth - 0.5) * hop) or _hot(to, depth * hop):
 					continue

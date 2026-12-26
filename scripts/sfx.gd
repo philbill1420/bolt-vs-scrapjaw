@@ -1,7 +1,7 @@
 extends Node
 ## Plays sounds: Sfx.play("hop"). Nothing plays before the first click or key.
 
-const NAMES := ["hop", "spark", "warn", "laser", "slam", "roar", "swoosh", "cube", "hurt", "phase", "win", "lose"]
+const NAMES := ["hop", "spark", "warn", "laser", "slam", "roar", "swoosh", "cube", "hurt", "phase", "win", "lose", "missile", "boom", "saw"]
 var _sounds := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -15,7 +15,7 @@ func _ready() -> void:
 		AudioServer.set_bus_volume_db(AudioServer.bus_count - 1, Tune.music_db if bus == "Music" else Tune.sfx_db)
 	for n: String in NAMES:
 		_sounds[n] = load("res://sounds/%s.wav" % n)
-	for i in 10:
+	for i in 14:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
 		add_child(p)

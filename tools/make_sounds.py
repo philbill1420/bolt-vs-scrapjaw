@@ -77,4 +77,7 @@ if __name__ == "__main__":
     save("win", mix(*[(i * 0.13, tone(note(n), note(n), 0.6, "square", 4), 0.5) for i, n in enumerate([62, 66, 69, 74, 69, 74, 78])]), 0.7)
     save("lose", mix(*[(i * 0.2, tone(note(n), note(n - 1), 0.5, "tri", 3), 0.8) for i, n in enumerate([62, 58, 55, 50])]), 0.7)
     save("music", music(), 0.7)
+    save("missile", mix((0, tone(260, 1100, 0.45, "sine", 2.5, 0.8), 0.8), (0, tone(180, 520, 0.4, "tri", 3, 0.2), 0.5)), 0.4)
+    save("boom", mix((0, tone(170, 30, 0.5, "sine", 5, 0.25), 1.1), (0, tone(500, 60, 0.35, "sine", 6, 0.95), 0.8)), 0.7)
+    save("saw", mix((0, tone(620, 700, 0.5, "square", 2, 0.35), 0.5), (0, tone(1240, 1420, 0.5, "tri", 2, 0.3), 0.6)), 0.3)
     print("Made", len(list(OUT.glob("*.wav"))), "sounds")

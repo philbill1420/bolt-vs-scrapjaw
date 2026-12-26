@@ -20,6 +20,9 @@ var _thumb: Node3D
 var _hold := 0.0
 var _hold_at := Vector3.ZERO
 var _started := false
+var loose := false ## The hand flies on its own, because the arm is too short.
+var _flame: Node3D
+const REACH := BONE * 2.15 ## Further away than this, the hand lets go and flies.
 
 func build(which: int, steel: Material, dark: Material, paint: Material, chrome: Material, lamp: Material) -> void:
 	side = which
@@ -34,6 +37,9 @@ func build(which: int, steel: Material, dark: Material, paint: Material, chrome:
 	_sections(_fore, 0.46, [Vector3(1.5, 1.4, 1.35), Vector3(1.36, 1.4, 1.22), Vector3(1.14, 1.3, 1.08)], [steel, paint, steel], dark)
 	var plate_: Node3D = _fore.get_meta("parts")[1]
 	Kit.part(plate_, Kit.block(Vector3(0.5, 0.8, 0.1), 0.04), lamp, Vector3(0, 0, 0.63))
+	_flame = Kit.joint(hand, Vector3(0, 1.1, 0))
+	var fire := Kit.light(Color(1.0, 0.45, 0.1), 3.5)
+	Kit.part(_flame, Kit.rod(0.0, 0.42, 1.5, 14), fire, Vector3(0, 0.75, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# hand: palm faces -Z, fingers point down (-Y)
 	Kit.part(hand, Kit.rod(0.5, 0.58, 0.5), dark, Vector3(0, 0.85, 0))
 	Kit.part(hand, Kit.block(Vector3(2.3, 1.25, 0.8), 0.22), steel, Vector3(0, 0.1, 0))
@@ -62,6 +68,21 @@ func _sections(bone: Node3D, core: float, sizes: Array, paints: Array, dark: Mat
 		parts.append(Kit.part(bone, Kit.block(sizes[i], 0.2), paints[i]))
 	bone.set_meta("parts", parts)
 
+## Extra parts he gets later in the fight: blades on the forearm, a hammer on the fist.
+func add_blades(steel: Material, hot: Material) -> Node3D:
+	var gear := Kit.joint(_fore.get_meta("parts")[1])
+	for i in 3:
+		Kit.part(gear, Kit.plate([Vector2(0, -0.35), Vector2(side * 1.25, 0.25), Vector2(side * 0.1, 0.4)], 0.14, 0.04), steel, Vector3(side * 0.62, -1.0 + i * 0.85, 0))
+	Kit.part(gear, Kit.block(Vector3(0.14, 2.6, 0.3), 0.05), hot, Vector3(side * 0.72, -0.1, 0))
+	return gear
+
+func add_hammer(steel: Material, hot: Material) -> Node3D:
+	var gear := Kit.joint(hand, Vector3(0, 0.0, 0.55))
+	Kit.part(gear, Kit.block(Vector3(2.7, 0.8, 0.75), 0.14), steel, Vector3(0, -0.35, 0))
+	for x: int in [-1, 0, 1]:
+		Kit.part(gear, Kit.block(Vector3(0.3, 0.84, 0.79), 0.05), hot, Vector3(x * 0.85, -0.35, 0))
+	return gear
+
 ## How long the two bones are now. 1 = normal length.
 func stretch() -> float:
 	return maxf(_elbow.position.distance_to(_upper.position), _elbow.position.distance_to(_fore.position)) / BONE
@@ -86,6 +107,11 @@ func reach(shoulder: Vector3, goal: Vector3, facing: Basis, grip: float, speed: 
 		_tips[i].rotation.x = lerpf(0.25, 1.75, curl)
 	_thumb.rotation = Vector3(lerpf(0.2, 1.2, curl), 0, -side * lerpf(0.7, -0.35, curl))
 	var wrist: Vector3 = hand.transform * Vector3(0, 0.95, 0)
+	loose = _started and wrist.distance_to(shoulder) > REACH
+	_flame.visible = loose
+	if loose:
+		wrist = shoulder + (wrist - shoulder).normalized() * REACH
+		_flame.scale = Vector3(1, randf_range(0.7, 1.3), 1)
 	var line := wrist - shoulder
 	# both bones keep their length. Only when that is too short do the sections slide out.
 	var long := maxf(BONE, line.length() * 0.503)
@@ -97,7 +123,7 @@ func reach(shoulder: Vector3, goal: Vector3, facing: Basis, grip: float, speed: 
 		_hold_at = hold_elbow
 	# let go of the fixed elbow when it would stretch the arm
 	var far := maxf(_hold_at.distance_to(shoulder), _hold_at.distance_to(wrist)) / BONE
-	bend = bend.lerp(_hold_at, _hold * clampf((1.55 - far) / 0.3, 0.0, 1.0))
+	bend = bend.lerp(_hold_at, _hold * clampf((1.3 - far) / 0.2, 0.0, 1.0))
 	_started = true
 	_elbow.position = bend
 	_elbow.basis = Kit.aim((wrist - bend).normalized())

@@ -1,7 +1,8 @@
 extends DrawKit
 ## Hearts, boss health, time, tips, and the start and end screens.
 
-const BOASTS := ["You are scrap to me, hero!", "My power is rising!", "MAXIMUM EVIL!"]
+## What he says when he gets his new part, one for each checkpoint.
+const BOASTS := ["Missiles! Look up, hero!", "Meet my buzz saws!", "My eyes are lasers now!", "Boom, boom, BOOM!", "My arms have blades!", "I will crack this floor!", "FULL POWER! Half the arena is mine!"]
 
 func _draw() -> void:
 	match game.state:
@@ -15,33 +16,36 @@ func _draw() -> void:
 func _fight() -> void:
 	if game.flash > 0.0:
 		draw_rect(Rect2(-900, -700, 2952, 2048), Color(RED, game.flash * 0.35))
-	for i: int in Tune.hearts:
+	for i: int in Tune.max_hearts:
 		var at := Vector2(50 + i * 46, 44)
-		heart(at, 1.35, CREAM)
-		heart(at, 1.05, RED if i < game.hearts else NIGHT.lightened(0.15))
+		var pop: float = 1.0 + (0.5 * absf(sin(game.healed * 6.0)) if game.healed > 0.0 and i == game.hearts - 1 else 0.0)
+		heart(at, 1.35 * pop, CREAM if i < game.hearts else CREAM.darkened(0.45))
+		heart(at, 1.05 * pop, RED if i < game.hearts else NIGHT.lightened(0.15))
 	words(clock_text(game.time), 54, 30, CREAM, 932, 190, HORIZONTAL_ALIGNMENT_RIGHT)
 	# boss health: one block per stage
 	var x := 81.0
 	var one: float = 990.0 / game.total_needed()
-	for p in 4:
+	for p: int in Tune.zaps_needed.size():
 		var need: int = Tune.zaps_needed[p]
 		var done: int = need if p < game.phase else (game.zaps if p == game.phase else 0)
 		box(Rect2(x, 634, need * one - 4, 11), NIGHT.darkened(0.4), 5)
 		# health is lost from the left, so the bar ends on the right
 		if need > done:
-			box(Rect2(x + done * one, 634, (need - done) * one - 4, 11), TEAL.lerp(RED, p / 3.0), 5)
+			box(Rect2(x + done * one, 634, (need - done) * one - 4, 11), TEAL.lerp(RED, float(p) / game.last_stage()), 5)
 		x += need * one
 	if game.anger > 0.0:
-		_strip(258, 98)
-		words("“%s”" % BOASTS[game.phase - 1], 300, 38, AMBER)
-		words("Checkpoint! Stage %d of 4" % (game.phase + 1), 344, 26, CREAM)
+		_strip(478, 98 if game.healed <= 0.0 else 134)
+		words("“%s”" % BOASTS[game.phase - 1], 520, 34, AMBER)
+		words("Checkpoint! Stage %d of %d. The arena grows!" % [game.phase + 1, game.last_stage() + 1], 564, 26, CREAM)
+		if game.healed > 0.0:
+			words("+1 heart", 600, 28, RED.lightened(0.3))
 	elif game.total_zaps == 0:
 		var tip := "Slide your finger to hop to the teal spark!" if game.used_touch else "Hop onto the teal spark to zap Scrapjaw!"
-		_strip(258, 46)
-		words(tip, 290, 26, CREAM)
+		_strip(580, 42)
+		words(tip, 609, 26, CREAM)
 	elif game.total_zaps == 1:
-		_strip(258, 46)
-		words("Amber tiles are about to be hit. Get off them!", 290, 26, CREAM)
+		_strip(580, 42)
+		words("Amber tiles are about to be hit. Get off them!", 609, 26, CREAM)
 	if get_tree().paused:
 		draw_rect(Rect2(-900, -700, 2952, 2048), Color(NIGHT, 0.7))
 		words("Paused", 330, 64, CREAM)
@@ -73,7 +77,7 @@ func _end(won: bool) -> void:
 		words("You beat Scrapjaw in %s" % clock_text(game.time), y + 130, 28, CREAM)
 		words("Checkpoints used: %d     Best: %s" % [game.comebacks, clock_text(game.stats.best_time)], y + 172, 25, CREAM)
 	else:
-		words({"burst": "The floor blew up under you.", "scrap": "A scrap block bonked you.", "fist": "Scrapjaw's fist squashed you.", "hand": "Scrapjaw's giant hand got you."}.get(game.hurt_by, "A laser blast zapped you."), y + 128, 27, CREAM)
+		words({"missile": "A missile landed on you.", "bomb": "A bomb blew you up.", "saw": "A buzz saw got you.", "burst": "The floor blew up under you.", "scrap": "A scrap block bonked you.", "fist": "Scrapjaw's fist squashed you.", "hand": "Scrapjaw's giant hand got you."}.get(game.hurt_by, "A laser blast zapped you."), y + 128, 27, CREAM)
 		words("Zaps: %d of %d     Your best: %d" % [game.total_zaps, game.total_needed(), game.stats.best_zaps], y + 172, 25, CREAM)
 	if game.end_time > 0.7:
 		if won or game.phase == 0:

@@ -5,15 +5,17 @@
 - **2D or 3D:** 3D models on a flat floor of tiles, always seen from the same side (plays like 2D). Looks fairly realistic (metal, shadows, smoke), but not super realistic. **Genre:** one-boss dodge game. **Camera:** fixed, the whole floor is always visible.
 - **Inspired by:** the hop, dodge and grab style of small boss games. All characters, art, attacks and sounds here are original.
 - **Main action:** hop one tile at a time. Touch a spark to zap the boss.
-- **Floor:** 15 x 8 = 120 tiles (3x a small 8 x 5 floor).
+- **Floor:** starts at 8 x 5 tiles. Every stage it gets 1 wider and 1 deeper, up to 15 x 12.
 - **Character:** the robot is drawn 2x as big as a tile-sized hero. Only the glowing tile under its feet can be hit.
-- **Difficulty:** harder than hard mode. 3 hearts, no healing, 4 stages, 30 sparks. A short quiet moment after every attack.
-- **Checkpoints:** every stage. Lose, and you go back to the start of that stage with full hearts.
-- **Win:** zap Scrapjaw 30 times. **Lose:** get hit 3 times.
+- **Difficulty:** harder than hard mode. start with 3 hearts, get 1 back per finished stage, 5 at most. 8 stages, 70 sparks. A short quiet moment after every attack.
+- **Checkpoints:** every stage. Lose, and you go back to the start of that stage with 3 hearts.
+- **Win:** zap Scrapjaw 70 times. **Lose:** run out of hearts.
 - **Players:** solo only.
 
-## Scrapjaw's moves
-Fist crush (3x3), hand clap, giant arm sweep, shockwave, chasing laser eyes, pounding fists that make the floor burst (stripes and checkerboard), mouth-laser cross, roar blast with safe islands, scrap blocks, scrap wall.
+## Scrapjaw's moves (spoilers!)
+He starts with 3: fist crush, scrap blocks, pounding stripes. Each checkpoint adds one surprise move, and its weapon bursts out of his body: 2 missiles (launchers on his back), 3 buzz saws (shoulders), 4 chasing laser eyes (cannons on his head), 5 bombs (chest racks), 6 giant arm sweep (arm blades), 7 floor cracks (hammer fists), 8 half-arena wipes (power wings).
+
+Old moves get harder versions later: checkerboard, scrap wall, shockwave, mouth-laser cross, hand clap, roar blast with safe islands. When you are too far away for his arm, his fist flies off like a rocket.
 
 ## Controls
 | | Move | Start / again | Start over | Pause |
