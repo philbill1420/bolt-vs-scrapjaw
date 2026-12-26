@@ -1,0 +1,316 @@
+extends Node2D
+## The rules: hopping, sparks, hits, phases, winning and losing.
+
+enum State { TITLE, FIGHT, LOSE, WIN }
+const COLS := 15
+const ROWS := 8
+const TILE := Vector2(66, 46)
+const FLOOR_AT := Vector2(81, 250) ## Top left corner of the floor.
+const SCREEN := Vector2(1152, 648)
+const DIRS := {&"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
+
+var state := State.TITLE
+var cell := Vector2i(7, 5) ## The tile you are on. Only this tile can be hit.
+var from_cell := cell
+var hop_t := 1.0 ## 0 = hop starts, 1 = landed.
+var facing := 1
+var hearts := 3
+var safe := 0.0
+var hazards: Array[Dictionary] = []
+var attacks: Attacks
+var phase := 0
+var zaps := 0 ## Zaps in this phase.
+var total_zaps := 0
+var spark := Vector2i(-1, -1)
+var spark_wait := 0.0
+var rest := 0.0
+var anger := 0.0 ## Time left in the tantrum between phases.
+var time := 0.0
+var clock := 0.0
+var end_time := 0.0
+var boss_hurt := 0.0
+var flash := 0.0
+var shake_power := 0.0
+var hurt_by := ""
+var used_touch := false
+var stats := {best_time = 0.0, wins = 0, tries = 0, best_zaps = 0}
+
+var _held: Array[StringName] = []
+var _queued := Vector2i.ZERO
+var _touch_from := Vector2.ZERO
+var _touch_dir := Vector2i.ZERO
+@onready var fx = $Fx
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	randomize()
+	attacks = Attacks.new(self)
+	_make_controls()
+	_load_stats()
+
+func _make_controls() -> void:
+	_control(&"hop_left", [KEY_LEFT, KEY_A], JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0)
+	_control(&"hop_right", [KEY_RIGHT, KEY_D], JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1.0)
+	_control(&"hop_up", [KEY_UP, KEY_W], JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0)
+	_control(&"hop_down", [KEY_DOWN, KEY_S], JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0)
+	_control(&"start", [KEY_SPACE, KEY_ENTER], JOY_BUTTON_A)
+	_control(&"pause", [KEY_ESCAPE, KEY_P], JOY_BUTTON_START)
+
+func _control(action: StringName, keys: Array, button: JoyButton, axis := JOY_AXIS_INVALID, way := 0.0) -> void:
+	if InputMap.has_action(action):
+		return
+	InputMap.add_action(action, 0.5)
+	for k: Key in keys:
+		var key := InputEventKey.new()
+		key.physical_keycode = k
+		InputMap.action_add_event(action, key)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = button
+	InputMap.action_add_event(action, pad)
+	if way != 0.0:
+		var stick := InputEventJoypadMotion.new()
+		stick.axis = axis
+		stick.axis_value = way
+		InputMap.action_add_event(action, stick)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		used_touch = true
+		_touch_from = event.position
+		_touch_dir = Vector2i.ZERO
+	if event is InputEventScreenDrag:
+		var move: Vector2 = event.position - _touch_from
+		if move.length() > 26.0:
+			_touch_dir = Vector2i(signi(int(move.x)), 0) if absf(move.x) > absf(move.y) else Vector2i(0, signi(int(move.y)))
+			if hop_t >= 1.0 or _queued == Vector2i.ZERO:
+				_queued = _touch_dir
+			_touch_from = event.position - move.normalized() * 14.0
+	var click: bool = (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed
+	if state != State.FIGHT and end_time > 0.7 and (click or event.is_action_pressed(&"start")):
+		start_fight()
+	elif state == State.FIGHT and event.is_action_pressed(&"pause"):
+		get_tree().paused = not get_tree().paused
+	elif get_tree().paused and click:
+		get_tree().paused = false
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.FIGHT and DisplayServer.get_name() != "headless" and not has_meta("robot"):
+		get_tree().paused = true
+
+func start_fight() -> void:
+	state = State.FIGHT
+	cell = Vector2i(7, 5)
+	from_cell = cell
+	hop_t = 1.0
+	hearts = Tune.hearts
+	safe = 0.0
+	hazards.clear()
+	phase = 0
+	zaps = 0
+	total_zaps = 0
+	time = 0.0
+	end_time = 0.0
+	anger = 0.0
+	rest = 1.6
+	spark = Vector2i(-1, -1)
+	spark_wait = 0.3
+	_queued = Vector2i.ZERO
+	_touch_dir = Vector2i.ZERO
+	stats.tries += 1
+	Sfx.play("phase")
+	Sfx.music(true, 1.0)
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	clock += delta
+	end_time += delta
+	boss_hurt = maxf(0.0, boss_hurt - delta * 3.0)
+	flash = maxf(0.0, flash - delta * 3.0)
+	shake_power = maxf(0.0, shake_power - delta * 40.0)
+	var view := get_viewport_rect().size
+	position = (view - SCREEN) / 2.0 + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_power * Tune.shake
+	if state != State.FIGHT:
+		return
+	time += delta
+	safe = maxf(0.0, safe - delta)
+	_hop(delta)
+	_sparks(delta)
+	if state == State.FIGHT:
+		_boss(delta)
+		_run_hazards(delta)
+
+func _hop(delta: float) -> void:
+	for action: StringName in DIRS:
+		if Input.is_action_pressed(action):
+			if action not in _held:
+				_held.append(action)
+				_queued = DIRS[action]
+		else:
+			_held.erase(action)
+	hop_t = minf(1.0, hop_t + delta / Tune.hop_time)
+	if hop_t < 1.0:
+		return
+	var dir := _queued
+	if dir == Vector2i.ZERO and not _held.is_empty():
+		dir = DIRS[_held.back()]
+	if dir == Vector2i.ZERO:
+		dir = _touch_dir
+	_queued = Vector2i.ZERO
+	if dir == Vector2i.ZERO:
+		return
+	if dir.x != 0:
+		facing = dir.x
+	var to := cell + dir
+	if to.x < 0 or to.y < 0 or to.x >= COLS or to.y >= ROWS:
+		return
+	from_cell = cell
+	cell = to
+	hop_t = 0.0
+	Sfx.play("hop", randf_range(0.92, 1.1))
+
+func _sparks(delta: float) -> void:
+	if spark.x < 0:
+		if anger > 0.0:
+			return
+		spark_wait -= delta
+		if spark_wait <= 0.0:
+			while true:
+				spark = Vector2i(randi() % COLS, randi() % ROWS)
+				var far := absi(spark.x - cell.x) + absi(spark.y - cell.y)
+				if far >= Tune.spark_distance:
+					break
+		return
+	if spark != cell:
+		return
+	fx.zap(center(spark) - Vector2(0, 40), Vector2(576, 140))
+	fx.burst(center(spark), Color("2EC4B6"), 14)
+	spark = Vector2i(-1, -1)
+	spark_wait = Tune.spark_delay
+	zaps += 1
+	total_zaps += 1
+	boss_hurt = 1.0
+	shake_power = maxf(shake_power, 5.0)
+	Sfx.play("spark", 1.0 + zaps * 0.05)
+	if zaps < Tune.zaps_needed[phase]:
+		return
+	hazards.clear()
+	if phase == 3:
+		_finish(true)
+		return
+	phase += 1
+	zaps = 0
+	anger = 1.7
+	rest = 1.7
+	shake_power = 16.0
+	Sfx.play("phase", 1.0 + phase * 0.08)
+	Sfx.music(true, 1.0 + phase * 0.07)
+
+func _boss(delta: float) -> void:
+	anger = maxf(0.0, anger - delta)
+	rest -= delta
+	if rest <= 0.0:
+		rest = attacks.next(phase) + Tune.rest_time[phase]
+
+func _run_hazards(delta: float) -> void:
+	var born: Array[StringName] = []
+	for h: Dictionary in hazards.duplicate():
+		if h.delay >= 0.0:
+			h.delay -= delta
+			if h.delay > 0.0:
+				continue
+			if h.kind == "aim_cube":
+				hazards.erase(h)
+				attacks.aimed_cube(0.001)
+				continue
+			if h.kind == "tiles" and h.cells.is_empty():
+				h.cells = _aim(h.target)
+			born.append(&"warn")
+		var before: float = h.t
+		h.t += delta
+		var hot := false
+		if h.kind == "tiles":
+			if before < h.warn and h.t >= h.warn:
+				Sfx.play("splash", randf_range(0.9, 1.1))
+				shake_power = maxf(shake_power, 4.0)
+				fx.splash(h.cells)
+			hot = h.t >= h.warn and h.t < h.warn + Tune.hit_time and h.cells.has(cell)
+			if h.t > h.warn + Tune.hit_time + 0.2:
+				hazards.erase(h)
+		elif h.t >= h.warn:
+			if before < h.warn:
+				born.append(&"cube")
+			h.pos += h.speed * delta * (1.0 if h.side % 2 == 0 else -1.0)
+			var lane := cell.y if h.side < 2 else cell.x
+			var along := cell.x if h.side < 2 else cell.y
+			hot = lane == h.lane and absf(h.pos - along) < 0.6
+			if h.pos < -1.5 or h.pos > (COLS if h.side < 2 else ROWS) + 0.5:
+				hazards.erase(h)
+		if hot and safe <= 0.0:
+			_hurt("sugar" if h.kind == "cube" else "tea")
+			if state != State.FIGHT:
+				return
+	if &"warn" in born:
+		Sfx.play("warn", 0.9 + phase * 0.08)
+	if &"cube" in born:
+		Sfx.play("cube", randf_range(0.9, 1.1))
+
+func _aim(radius: int) -> Dictionary:
+	var cells := {}
+	for x in COLS:
+		for y in ROWS:
+			var away := Vector2i(absi(x - cell.x), absi(y - cell.y))
+			# radius -1 means the big plus sign
+			if (radius < 0 and (away.x == 0 or away.y == 0)) or (radius >= 0 and maxi(away.x, away.y) <= radius):
+				cells[Vector2i(x, y)] = true
+	return cells
+
+func _hurt(by: String) -> void:
+	hearts -= 1
+	safe = Tune.safe_time
+	flash = 1.0
+	shake_power = 14.0
+	hurt_by = by
+	fx.burst(center(cell) - Vector2(0, 30), Color("E4572E"), 22)
+	Sfx.play("hurt")
+	if hearts <= 0:
+		_finish(false)
+
+func _finish(won: bool) -> void:
+	state = State.WIN if won else State.LOSE
+	end_time = 0.0
+	spark = Vector2i(-1, -1)
+	hazards.clear()
+	stats.best_zaps = maxi(int(stats.best_zaps), total_zaps)
+	if won:
+		stats.wins += 1
+		if stats.best_time <= 0.0 or time < stats.best_time:
+			stats.best_time = time
+		shake_power = 24.0
+		for i in 5:
+			fx.burst(Vector2(456 + i * 60, 140), Color("FFB627"), 20)
+	Sfx.music(false)
+	Sfx.play("win" if won else "lose")
+	_save_stats()
+
+func center(c: Vector2i) -> Vector2:
+	return FLOOR_AT + (Vector2(c) + Vector2(0.5, 0.5)) * TILE
+
+func total_needed() -> int:
+	var sum := 0
+	for z in Tune.zaps_needed:
+		sum += z
+	return sum
+
+func _load_stats() -> void:
+	if FileAccess.file_exists("user://stats.json"):
+		var data = JSON.parse_string(FileAccess.get_file_as_string("user://stats.json"))
+		if data is Dictionary:
+			stats.merge(data, true)
+
+func _save_stats() -> void:
+	if has_meta("robot"):
+		return
+	var file := FileAccess.open("user://stats.json", FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(stats))
