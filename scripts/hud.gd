@@ -73,7 +73,7 @@ func _end(won: bool) -> void:
 		words("You beat Scrapjaw in %s" % clock_text(game.time), y + 130, 28, CREAM)
 		words("Checkpoints used: %d     Best: %s" % [game.comebacks, clock_text(game.stats.best_time)], y + 172, 25, CREAM)
 	else:
-		words("A scrap block bonked you." if game.hurt_by == "scrap" else "A laser blast zapped you.", y + 128, 27, CREAM)
+		words({"scrap": "A scrap block bonked you.", "fist": "Scrapjaw's fist squashed you.", "hand": "Scrapjaw's giant hand got you."}.get(game.hurt_by, "A laser blast zapped you."), y + 128, 27, CREAM)
 		words("Zaps: %d of %d     Your best: %d" % [game.total_zaps, game.total_needed(), game.stats.best_zaps], y + 172, 25, CREAM)
 	if game.end_time > 0.7:
 		if won or game.phase == 0:

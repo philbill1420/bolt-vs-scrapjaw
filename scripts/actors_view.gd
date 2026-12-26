@@ -1,5 +1,6 @@
 extends DrawKit
-## Draws things that stand on the floor: the robot, the spark and scrap blocks.
+## Draws things that stand on the floor: the robot, the spark, scrap blocks
+## and Scrapjaw's hands when they attack.
 ## Things lower on the screen are drawn in front.
 
 func _draw() -> void:
@@ -12,6 +13,10 @@ func _draw() -> void:
 	for h: Dictionary in game.hazards:
 		if h.kind == "cube" and h.t >= h.warn:
 			line.append([(h.lane if h.side < 2 else h.pos) + 0.05, _cube.bind(h)])
+		elif h.kind == "palm" and h.delay < 0.0:
+			line.append([h.top + h.rows - 0.6, _palm.bind(h)])
+		elif h.kind == "tiles" and h.by == "fist" and h.delay < 0.0:
+			line.append([99.0 if h.t < h.warn else h.center.y + 1.2, _fist.bind(h)])
 	line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for thing: Array in line:
 		thing[1].call()
@@ -40,6 +45,83 @@ func _cube(h: Dictionary) -> void:
 	draw_circle(at + Vector2(9, -4), 4, CREAM)
 	draw_line(at + Vector2(-16, -11), at + Vector2(-4, -7), NIGHT, 4)
 	draw_line(at + Vector2(16, -11), at + Vector2(4, -7), NIGHT, 4)
+
+## The crushing fist: it flies over you, winds up, slams down, and lifts off again.
+func _fist(h: Dictionary) -> void:
+	var u: float = h.t / h.warn
+	var after: float = h.t - h.warn
+	var ground: Vector2 = game.center(h.center) + Vector2(0, 62)
+	var home := Vector2(576 + h.hand * 330, 236)
+	var over := ground - Vector2(0, 165)
+	var at: Vector2
+	var s := 1.0
+	if u < 0.5: # fly over
+		var go := smoothstep(0.0, 1.0, u / 0.5)
+		at = home.lerp(over, go)
+		s = lerpf(0.42, 0.62, go)
+	elif u < 0.82: # wind up, shaking
+		var wind := (u - 0.5) / 0.32
+		at = over - Vector2(sin(game.clock * 70.0) * 3.0, wind * 34.0)
+		s = lerpf(0.62, 0.7, wind)
+	elif u < 1.0: # slam!
+		var fall := pow((u - 0.82) / 0.18, 2.0)
+		at = (over - Vector2(0, 34)).lerp(ground, fall)
+		s = lerpf(0.7, 1.0, fall)
+	else: # lift off
+		var up := clampf((after - Tune.hit_time) / 0.26, 0.0, 1.0)
+		at = ground.lerp(home, up * up)
+		s = lerpf(1.0, 0.42, up)
+	if u < 1.0: # its shadow shows where it lands
+		oval(game.center(h.center), Vector2(95, 62) * (0.35 + 0.65 * u), Color(NIGHT.darkened(0.5), 0.35))
+	var metal := steel()
+	var dark := metal.darkened(0.38)
+	var edge := NIGHT.darkened(0.45)
+	# arm
+	var elbow := Vector2(576 + h.hand * 250, 205)
+	var wrist := at - Vector2(0, 118 * s)
+	draw_line(elbow, wrist, edge, 46 * s + 6)
+	draw_line(elbow, wrist, dark, 46 * s - 4)
+	for i in 5:
+		draw_circle(elbow.lerp(wrist, (i + 0.5) / 5.0), 15 * s, edge)
+		draw_circle(elbow.lerp(wrist, (i + 0.5) / 5.0), 10 * s, metal)
+	# fist
+	draw_set_transform(at, 0.0, Vector2(s, s))
+	shape([Vector2(-58, -136), Vector2(58, -136), Vector2(66, -104), Vector2(-66, -104)], dark)
+	shape([Vector2(-78, -110), Vector2(78, -110), Vector2(98, -60), Vector2(94, -14), Vector2(-94, -14), Vector2(-98, -60)], metal)
+	for i in 4: # curled fingers with spiked knuckles
+		var x := -69.0 + i * 46.0
+		box(Rect2(x - 21, -62, 42, 62), metal.lightened(0.1), 10, edge, 5)
+		shape([Vector2(x - 12, -60), Vector2(x + 12, -60), Vector2(x, -86)], CREAM, 4.0)
+		draw_line(Vector2(x - 12, -26), Vector2(x + 12, -26), edge, 4)
+	draw_circle(Vector2(0, -98), 11, edge)
+	draw_circle(Vector2(0, -98), 7, glow())
+	draw_set_transform(Vector2.ZERO)
+
+## A giant open hand that rushes in from the side.
+func _palm(h: Dictionary) -> void:
+	var way := 1.0 if h.side == 0 else -1.0
+	var tall: float = h.rows * game.TILE.y
+	var full: float = clampf(h.t / h.warn, 0.0, 1.0)
+	var x: float = game.FLOOR_AT.x + (h.pos + 0.5) * game.TILE.x
+	if full < 1.0: # pulls back before it rushes in
+		x -= way * (full * 34.0 + sin(game.clock * 60.0) * 3.0 - 30.0)
+	var mid: float = game.FLOOR_AT.y + h.top * game.TILE.y + tall / 2.0
+	var metal := steel()
+	var dark := metal.darkened(0.38)
+	var edge := NIGHT.darkened(0.45)
+	var far := 1500.0
+	oval(Vector2(x, mid + tall / 2.0), Vector2(70, 12), Color(edge, 0.4))
+	draw_line(Vector2(x - way * 70, mid), Vector2(x - way * far, mid), edge, tall * 0.42 + 8)
+	draw_line(Vector2(x - way * 70, mid), Vector2(x - way * far, mid), dark, tall * 0.42 - 4)
+	for i in 14: # arm rivets
+		draw_circle(Vector2(x - way * (120 + i * 70), mid), 9, edge)
+		draw_circle(Vector2(x - way * (120 + i * 70), mid), 5, glow())
+	shape([Vector2(x - way * 92, mid - tall * 0.3), Vector2(x - way * 40, mid - tall * 0.48), Vector2(x, mid - tall * 0.44), Vector2(x, mid + tall * 0.44), Vector2(x - way * 40, mid + tall * 0.48), Vector2(x - way * 92, mid + tall * 0.3)], metal)
+	for i in 4: # claws
+		var y := mid + (i - 1.5) * tall * 0.235
+		var w := tall * 0.095
+		shape([Vector2(x - way * 26, y - w), Vector2(x + way * 12, y - w), Vector2(x + way * 12, y + w), Vector2(x - way * 26, y + w)], metal.lightened(0.1), 5.0)
+		shape([Vector2(x + way * 12, y - w), Vector2(x + way * 44, y), Vector2(x + way * 12, y + w)], CREAM, 5.0)
 
 func _robot() -> void:
 	var t: float = game.hop_t

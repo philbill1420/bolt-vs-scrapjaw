@@ -22,6 +22,12 @@ func burst(at: Vector2, color: Color, count: int) -> void:
 	for i in count:
 		bits.append({at = at, speed = Vector2.from_angle(randf() * TAU) * randf_range(80, 420) - Vector2(0, 160), color = color, left = randf_range(0.3, 0.7), size = randf_range(3, 8)})
 
+## Dust that puffs out sideways when a hand hits something.
+func dust(at: Vector2) -> void:
+	for i in 26:
+		var way := Vector2.from_angle(TAU * i / 26.0)
+		bits.append({at = at + way * Vector2(80, 52), speed = way * Vector2(randf_range(160, 380), randf_range(60, 160)) - Vector2(0, 140), color = CREAM.darkened(0.25), left = randf_range(0.2, 0.45), size = randf_range(4, 11)})
+
 func splash(cells: Dictionary) -> void:
 	var keys := cells.keys()
 	keys.shuffle()

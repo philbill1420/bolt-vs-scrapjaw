@@ -91,6 +91,16 @@ func _hot(c: Vector2i, ahead: float) -> bool:
 				var pos: float = h.pos + h.speed * run * (1.0 if h.side % 2 == 0 else -1.0)
 				if absf(pos - (c.x if h.side < 2 else c.y)) < 1.0 and t > h.warn - 0.05:
 					return true
+		elif h.kind == "palm":
+			if c.y >= h.top and c.y < h.top + h.rows and t > h.warn - 0.05:
+				var moved: float = h.speed * (t - maxf(h.warn, h.t))
+				var now: float = move_toward(h.pos, h.stop, moved)
+				if absf(now - c.x) < 0.8 + h.speed * 0.06:
+					return true
+		elif h.kind == "chase":
+			var near: Vector2 = h.pos.move_toward(Vector2(c), h.speed * minf(ahead, 0.3))
+			if t > h.warn - 0.05 and near.distance_to(Vector2(c)) < 0.95:
+				return true
 	return false
 
 ## Looks ahead in time for the safest first hop that also gets near the spark.

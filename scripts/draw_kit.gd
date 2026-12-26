@@ -44,3 +44,21 @@ func heart(at: Vector2, s: float, color: Color) -> void:
 		var a := TAU * i / 32.0
 		shape.append(at + Vector2(16.0 * pow(sin(a), 3), -(13.0 * cos(a) - 5.0 * cos(2 * a) - 2.0 * cos(3 * a) - cos(4 * a))) * s)
 	draw_colored_polygon(shape, color)
+
+## A shape with a dark outline.
+func shape(points: Array, color: Color, edge := 6.0) -> void:
+	var path := PackedVector2Array(points)
+	draw_colored_polygon(path, color)
+	if edge > 0.0:
+		path.append(path[0])
+		path.append(path[1])
+		draw_polyline(path, NIGHT.darkened(0.45), edge)
+
+## Scrapjaw's metal colour. Redder every stage, white for a moment when he is zapped.
+func steel() -> Color:
+	return NIGHT.lerp(CREAM, 0.36).lerp(RED, game.phase / 3.0 * 0.3).lerp(Color.WHITE, game.boss_hurt * 0.6)
+
+func glow() -> Color:
+	if game.state == game.State.WIN:
+		return NIGHT.lightened(0.1)
+	return RED.lerp(AMBER, 0.25 + 0.25 * sin(game.clock * (4.0 + game.phase * 2.7)))

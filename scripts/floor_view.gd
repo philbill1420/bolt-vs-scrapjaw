@@ -22,6 +22,13 @@ func _draw() -> void:
 			_warn_tiles(h)
 		elif h.kind == "cube":
 			_warn_lane(h)
+		elif h.kind == "palm":
+			_warn_palm(h)
+		elif h.kind == "chase":
+			var spot: Vector2 = game.FLOOR_AT + (h.pos + Vector2(0.5, 0.5)) * game.TILE
+			var ready: float = clampf(h.t / h.warn, 0.0, 1.0)
+			oval(spot, Vector2(46, 31), Color(AMBER if ready < 1.0 else RED, 0.75))
+			oval(spot, Vector2(46, 31) * ready * 0.6, CREAM if ready >= 1.0 else RED)
 	if game.state == game.State.FIGHT: # the only tile that can be hit
 		var here := _tile(game.cell).grow(-3)
 		draw_rect(here, Color(TEAL, 0.45))
@@ -44,6 +51,22 @@ func _warn_tiles(h: Dictionary) -> void:
 			var fade := 1.0 - clampf((after - Tune.hit_time) / Tune.fade_time, 0.0, 1.0)
 			draw_rect(r, Color(RED, fade))
 			draw_rect(r.grow(-9), Color(CREAM, fade * 0.85)) # white-hot middle
+
+func _warn_palm(h: Dictionary) -> void:
+	var full: float = clampf(h.t / h.warn, 0.0, 1.0)
+	var left: bool = h.side == 0
+	# from the hand to where it will stop
+	var from := clampf(h.pos + 0.5, 0.0, game.COLS)
+	var to := clampf(h.stop + (1.0 if left else 0.0), 0.0, game.COLS)
+	var area := Rect2(game.FLOOR_AT + Vector2(minf(from, to), h.top) * game.TILE, Vector2(absf(to - from), h.rows) * game.TILE)
+	draw_rect(area, Color(AMBER.lerp(RED, full * 0.5), 0.3 + 0.4 * full))
+	draw_rect(area.grow(-2), Color(RED, 0.8), false, 3.0)
+	var way := 1.0 if left else -1.0
+	for i in 3: # arrows that run the way the hand will go
+		var x := (area.position.x if left else area.end.x) + way * (50.0 + i * 60.0 + fmod(game.clock * 90.0, 60.0))
+		if absf(x - (area.position.x if left else area.end.x)) < area.size.x - 20.0:
+			var mid := Vector2(x, area.get_center().y)
+			draw_colored_polygon(PackedVector2Array([mid + Vector2(way * 22, 0), mid + Vector2(-way * 8, -24), mid + Vector2(-way * 8, 24)]), Color(RED, 0.85))
 
 func _warn_lane(h: Dictionary) -> void:
 	if h.t > h.warn:

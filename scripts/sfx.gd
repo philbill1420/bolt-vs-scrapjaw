@@ -1,7 +1,7 @@
 extends Node
 ## Plays sounds: Sfx.play("hop"). Nothing plays before the first click or key.
 
-const NAMES := ["hop", "spark", "warn", "splash", "cube", "hurt", "phase", "win", "lose"]
+const NAMES := ["hop", "spark", "warn", "laser", "slam", "roar", "swoosh", "cube", "hurt", "phase", "win", "lose"]
 var _sounds := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0

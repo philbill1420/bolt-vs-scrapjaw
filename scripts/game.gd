@@ -242,18 +242,52 @@ func _run_hazards(delta: float) -> void:
 				continue
 			if h.kind == "tiles" and h.cells.is_empty():
 				h.cells = _aim(h.target)
+				h.center = cell
+				if h.has("rings"):
+					_add_rings(h)
+			if h.kind == "palm":
+				_aim_palm(h)
 			born.append(&"warn")
 		var before: float = h.t
 		h.t += delta
 		var hot := false
 		if h.kind == "tiles":
 			if before < h.warn and h.t >= h.warn:
-				Sfx.play("splash", randf_range(0.9, 1.1))
-				shake_power = maxf(shake_power, 4.0)
-				fx.splash(h.cells)
+				if h.by == "fist":
+					Sfx.play("slam", randf_range(0.9, 1.1))
+					shake_power = maxf(shake_power, 13.0)
+					fx.dust(center(h.center))
+				else:
+					Sfx.play("roar" if h.by == "roar" else "laser", randf_range(0.9, 1.1))
+					shake_power = maxf(shake_power, 4.0)
+					fx.splash(h.cells)
 			hot = h.t >= h.warn and h.t < h.warn + Tune.hit_time and h.cells.has(cell)
-			if h.t > h.warn + Tune.hit_time + Tune.fade_time:
+			# a fist needs a moment to lift off again, but it cannot hurt you then
+			if h.t > h.warn + Tune.hit_time + (0.26 if h.by == "fist" else Tune.fade_time):
 				hazards.erase(h)
+		elif h.kind == "palm":
+			if h.t >= h.warn:
+				if before < h.warn:
+					Sfx.play("swoosh", randf_range(0.9, 1.1))
+				var was: float = h.pos
+				h.pos = move_toward(h.pos, h.stop, h.speed * delta)
+				hot = cell.y >= h.top and cell.y < h.top + h.rows and cell.x > minf(was, h.pos) - 0.7 and cell.x < maxf(was, h.pos) + 0.7
+				if h.pos == h.stop:
+					hazards.erase(h)
+					if h.by == "clap" and h.side == 0:
+						Sfx.play("slam", 1.25)
+						shake_power = maxf(shake_power, 12.0)
+						fx.dust(FLOOR_AT + Vector2(h.pos + 1.0, h.top + 1.5) * TILE)
+		elif h.kind == "chase":
+			if h.t >= h.warn:
+				if before < h.warn:
+					Sfx.play("laser", 0.7)
+				h.pos = h.pos.move_toward(Vector2(cell), h.speed * delta)
+				hot = h.pos.distance_to(Vector2(cell)) < 0.75
+				if randf() < 0.5:
+					fx.burst(FLOOR_AT + (h.pos + Vector2(0.5, 0.5)) * TILE, Color("FFB627"), 1)
+				if h.t > h.warn + h.last:
+					hazards.erase(h)
 		elif h.t >= h.warn:
 			if before < h.warn:
 				born.append(&"cube")
@@ -264,13 +298,33 @@ func _run_hazards(delta: float) -> void:
 			if h.pos < -1.5 or h.pos > (COLS if h.side < 2 else ROWS) + 0.5:
 				hazards.erase(h)
 		if hot and safe <= 0.0:
-			_hurt("scrap" if h.kind == "cube" else "laser")
+			_hurt({"cube": "scrap", "palm": "hand"}.get(h.kind, "fist" if h.get("by") == "fist" else "laser"))
 			if state != State.FIGHT:
 				return
 	if &"warn" in born:
 		Sfx.play("warn", 0.9 + phase * 0.08)
 	if &"cube" in born:
 		Sfx.play("cube", randf_range(0.9, 1.1))
+
+## The shock after a fist: rings that hit one after the other, further and further out.
+func _add_rings(fist: Dictionary) -> void:
+	for ring in range(1, 8):
+		var cells := {}
+		for x in COLS:
+			for y in ROWS:
+				var away := maxi(absi(x - fist.center.x), absi(y - fist.center.y))
+				if away == ring * 2 or away == ring * 2 + 1:
+					cells[Vector2i(x, y)] = true
+		if not cells.is_empty():
+			hazards.append({kind = "tiles", delay = ring * 0.24, warn = fist.warn, t = 0.0, cells = cells, target = 0, by = "ground", center = fist.center, hand = 1})
+
+func _aim_palm(h: Dictionary) -> void:
+	h.top = clampi(cell.y - h.rows / 2, 0, ROWS - h.rows)
+	if h.by == "clap": # both hands arrive at the same moment
+		h.stop = cell.x + (-0.5 if h.side == 0 else 0.5)
+		h.speed = absf(h.stop - h.pos) / 0.42
+	else:
+		h.stop = COLS + 1.0 if h.side == 0 else -2.0
 
 func _aim(radius: int) -> Dictionary:
 	var cells := {}
