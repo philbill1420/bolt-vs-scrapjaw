@@ -5,17 +5,18 @@ extends RefCounted
 
 ## The moves he starts with.
 const START := ["crush", "gears", "stripes"]
-## The new move he gets at each checkpoint. A new part appears on his body with it.
-const NEW := ["", "missiles", "saws", "chase", "bombs", "swipe", "cracks", "halves"]
+## The new moves he gets at each checkpoint, never more than 2. New parts appear on his body with them.
+const NEW := [[], ["missiles", "barrier"], ["saws"], ["chase"], ["bombs"], ["swipe"], ["cracks"], ["halves"]]
 ## Harder versions of moves he already has: [move, harder version, from this stage on (0 = first)].
 const HARDER := [["stripes", "checker", 2], ["gears", "wall", 3], ["crush", "shockwave", 4], ["chase", "cross", 5], ["swipe", "clap", 6], ["cracks", "flood", 7]]
 ## An extra gear on top of these would be unfair.
-const ALONE := ["wall", "flood", "halves", "clap", "swipe", "shockwave", "chase", "saws", "bombs", "cracks", "missiles"]
+const ALONE := ["wall", "flood", "halves", "clap", "swipe", "shockwave", "chase", "saws", "bombs", "cracks", "missiles", "barrier"]
 
 var game
 var phase := 0
 var last := "" ## The attack that runs now.
 var _move := ""
+var _show_off: Array = []
 var level: float: ## How hard it is now: 0 in the first stage, 3 in the last.
 	get: return phase * 3.0 / (NEW.size() - 1)
 var calm: float: ## The first stages are gentle: 1 in stage 1, 0.5 in stage 2, then 0.
@@ -28,20 +29,30 @@ func _init(owner_game) -> void:
 
 ## Does he have this move already?
 func has(move: String) -> bool:
-	return move in START or (move in NEW and NEW.find(move) <= game.phase)
+	return move in moves(game.phase)
+
+func moves(stage: int) -> Array:
+	var all: Array = START.duplicate()
+	for i in stage + 1:
+		all.append_array(NEW[i])
+	return all
 
 ## Starts one attack. The game waits until every hazard is gone before the next one.
 func next(p: int) -> void:
-	var fresh := p != phase or last == ""
+	if p != phase or last == "":
+		_show_off = NEW[p].duplicate()
 	phase = p
-	var choices: Array = (START + NEW.slice(1, p + 1)).filter(func(a: String) -> bool: return a != _move)
+	game.age_blocks()
+	var choices := moves(p).filter(func(a: String) -> bool: return a != _move)
 	_move = choices.pick_random()
-	# he shows off his new move first, and uses it a bit more often
-	if NEW[p] != "" and _move != NEW[p] and (fresh or (NEW[p] in choices and randf() < 0.15)):
-		_move = NEW[p]
+	last = _move
+	if not _show_off.is_empty(): # he shows off his new moves first
+		_move = _show_off.pop_front()
+		last = _move
+	elif randf() < 0.15 and not NEW[p].is_empty() and NEW[p][0] in choices: # and uses them more often
+		_move = NEW[p][0]
 		last = _move
 	else:
-		last = _move
 		for h: Array in HARDER:
 			if h[0] == _move and p >= h[2] and randf() < 0.5:
 				last = h[1]
@@ -112,7 +123,7 @@ func gear(on_you := true) -> void:
 	var high := floor_.end.x if across else floor_.end.y
 	var lane: int = (game.cell.y if across else game.cell.x) if on_you else any_lane(side)
 	lane = clampi(lane, (floor_.position.y if across else floor_.position.x) + 1, (floor_.end.y if across else floor_.end.x) - 2)
-	var hop := 4.0 / Tune.cube_speed[phase]
+	var hop := 4.0 / Tune.cube_speed[phase] * Tune.gear_time
 	var way := 1 if side % 2 == 0 else -1
 	var pos := (low + randi() % 3) if way > 0 else (high - 1 - randi() % 3)
 	var from := pos - 4 * way
@@ -262,15 +273,15 @@ func bombs() -> void:
 ## Pairs of buzz saws that hunt you. A pair starts in your lane and the one next to it.
 ## Every time it turns around, it jumps two lanes towards you.
 func saws() -> void:
-	var pairs := 4 + int(level)
+	var pairs := 3 + int(level * 0.7)
 	var first := randi() % 4
 	for i in pairs:
 		var side := (first + i * 2 + i / 2) % 4 # opposite sides, then the other two
 		var beside := 1 if randf() < 0.5 else -1
 		for two in 2:
-			cube(i * Tune.saw_gap, warn(), side, 0, "saw")
+			cube(i * Tune.saw_gap, warn() + 0.15, side, 0, "saw")
 			var h: Dictionary = game.hazards.back()
-			h.back = Tune.saw_turns + int(level >= 2.0)
+			h.back = Tune.saw_turns + int(level >= 2.5)
 			h.speed *= Tune.saw_speed
 			h.beside = beside * two
 			h.step = 2 * beside
@@ -297,6 +308,22 @@ func cracks() -> void:
 					tiles(w * gap + y * 0.03, warn() + 0.1, piece, "crack")
 					piece = {}
 
+## A giant gear drops down and stays there as a barrier. Ram it 3 times to break it!
+func barrier() -> void:
+	var count := mini(1 + int(level * 0.9), 4 - game.blocks.size())
+	for i in maxi(count, 0):
+		var row := randf() < 0.5
+		var at := any_cell()
+		if i == 0: # the first one lands close to you
+			at = game.cell + Vector2i(randi() % 5 - 2, randi() % 5 - 2)
+		var side := Vector2i(1, 0) if row else Vector2i(0, 1)
+		at = at.clamp(floor_.position + side, floor_.end - Vector2i.ONE - side)
+		var cells := {at - side: true, at: true, at + side: true}
+		if cells.keys().any(func(c: Vector2i) -> bool: return c == game.spark or game.block_at(c) != null):
+			continue
+		tiles(i * 0.35, warn() + 0.35, cells, "drop", at)
+		game.hazards.back().row = row
+
 # --- hazards that build up during the fight, next to his attacks ---
 
 var _wait := 3.0
@@ -322,7 +349,7 @@ func summon_fire() -> void:
 	var used := [game.spark]
 	for i in 1 + int(level):
 		var at: Vector2i = game.cell if i == 0 else any_cell()
-		if at in used:
+		if at in used or game.block_at(at) != null:
 			continue
 		used.append(at)
 		game.hazards.append({kind = "fire", by = "fire", extra = true, delay = i * 0.15, warn = 1.2, t = 0.0, cell = at, last = Tune.fire_time})

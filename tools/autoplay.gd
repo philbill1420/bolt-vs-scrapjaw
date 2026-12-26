@@ -137,7 +137,7 @@ func _think() -> void:
 		for c: Vector2i in edge:
 			for name: StringName in dirs:
 				var to: Vector2i = c + dirs[name]
-				if not game.arena.has_point(to) or grown.has(to):
+				if not game.arena.has_point(to) or grown.has(to) or (to != game.cell and game.block_at(to) != null):
 					continue
 				if _hot(to, (depth - 1) * hop) or _hot(to, (depth - 0.5) * hop) or _hot(to, depth * hop):
 					continue

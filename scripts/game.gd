@@ -18,6 +18,9 @@ var hearts := 3
 var safe := 0.0
 var hazards: Array[Dictionary] = []
 var attacks: Attacks
+var blocks: Array[Dictionary] = [] ## Gear barriers you cannot walk through.
+var bump := Vector2i.ZERO ## The way you rammed a barrier.
+var bump_t := 1.0
 var phase := 0 ## The stage you are in (0 to 7). Also your checkpoint when you lose.
 var zaps := 0 ## Zaps in this phase.
 var total_zaps := 0
@@ -125,6 +128,7 @@ func start_fight(stage := 0) -> void:
 	hearts = Tune.hearts
 	safe = 0.0
 	hazards.clear()
+	blocks.clear()
 	phase = stage
 	zaps = 0
 	total_zaps = 0
@@ -180,6 +184,7 @@ func _hop(delta: float) -> void:
 		else:
 			_held.erase(action)
 	hop_t = minf(1.0, hop_t + delta / Tune.hop_time)
+	bump_t = minf(1.0, bump_t + delta / 0.16)
 	if hop_t < 1.0:
 		return
 	var dir := _queued
@@ -191,10 +196,58 @@ func _hop(delta: float) -> void:
 	var to := cell + dir
 	if not arena.has_point(to):
 		return
+	var block = block_at(to)
+	if block != null:
+		_ram(block, dir)
+		return
 	from_cell = cell
 	cell = to
 	hop_t = 0.0
 	Sfx.play("hop", randf_range(0.92, 1.1))
+
+## The barrier that stands on this tile, or null.
+func block_at(c: Vector2i) -> Variant:
+	for b in blocks:
+		if b.cells.has(c):
+			return b
+	return null
+
+func _ram(block: Dictionary, dir: Vector2i) -> void:
+	hop_t = 0.0
+	bump = dir
+	bump_t = 0.0
+	block.hits += 1
+	block.shake = 1.0
+	shake_power = maxf(shake_power, 5.0)
+	fx.burst(Kit.at(Vector2(cell) + Vector2(dir) * 0.6, 0.8), Color(1.0, 0.8, 0.4), 16, 0.9)
+	Sfx.play("slam", 1.3 + block.hits * 0.15)
+	if block.hits >= Tune.block_hits:
+		_break(block)
+
+func _break(block: Dictionary) -> void:
+	blocks.erase(block)
+	Sfx.play("boom", 1.15)
+	for c: Vector2i in block.cells:
+		fx.burst(Kit.at(c, 0.7), Color(1.0, 0.7, 0.25), 16, 1.0)
+	fx.dust(Kit.at(block.center), 0.9)
+
+## Called before every attack. Old barriers fall apart.
+func age_blocks() -> void:
+	for b in blocks.duplicate():
+		b.left -= 1
+		if b.left < 0:
+			_break(b)
+
+## A gear that dropped becomes a barrier. If you are under it, it shoves you aside.
+func _place_block(h: Dictionary) -> void:
+	blocks.append({cells = h.cells, center = h.center, row = h.row, hits = 0, shake = 0.0, left = Tune.block_life})
+	if not h.cells.has(cell):
+		return
+	var free := attacks.pick(func(c: Vector2i) -> bool: return block_at(c) == null).keys()
+	free.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - cell).length_squared() < (b - cell).length_squared())
+	from_cell = cell
+	cell = free[0]
+	hop_t = 0.0
 
 func _sparks(delta: float) -> void:
 	if spark.x < 0:
@@ -205,7 +258,7 @@ func _sparks(delta: float) -> void:
 			while true:
 				spark = attacks.any_cell()
 				var far := absi(spark.x - cell.x) + absi(spark.y - cell.y)
-				if far >= Tune.spark_distance and not hazards.any(func(h: Dictionary) -> bool: return h.get("cell") == spark):
+				if far >= Tune.spark_distance and not hazards.any(func(h: Dictionary) -> bool: return h.get("cell") == spark or (h.by == "drop" and h.cells.has(spark))) and block_at(spark) == null:
 					break
 		return
 	if spark != cell:
@@ -222,6 +275,7 @@ func _sparks(delta: float) -> void:
 	if zaps < Tune.zaps_needed[phase]:
 		return
 	hazards.clear()
+	blocks.clear()
 	if phase == last_stage():
 		_finish(true)
 		return
@@ -279,7 +333,9 @@ func _run_hazards(delta: float) -> void:
 				if h.beside != 0 and h.lane == h.step: # you are at the edge
 					h.lane = _inside(h.lane - h.beside, h.side)
 				h.step = 2 if randf() < 0.5 else -2
-			if h.by == "roar": # his roar blows out all fires, so every safe tile is really safe
+			if h.by == "roar": # his roar blows away fires and barriers, so every safe tile is really safe
+				for b in blocks.duplicate():
+					_break(b)
 				for other: Dictionary in hazards.duplicate():
 					if other.has("extra"):
 						hazards.erase(other)
@@ -300,7 +356,7 @@ func _run_hazards(delta: float) -> void:
 						fx.dust(Vector3(grip_x(h.hand), 0.2, -4.3), 0.8)
 					elif h.by == "roar":
 						fx.wave(Vector3(0, 0.3, -4.2))
-					elif h.by == "gear":
+					elif h.by in ["gear", "drop"]:
 						fx.dust(Kit.at(h.center), 0.8)
 					elif h.by in ["missile", "bomb"]:
 						fx.dust(Kit.at(h.center), 0.7)
@@ -309,6 +365,8 @@ func _run_hazards(delta: float) -> void:
 			# a fist needs a moment to lift off again, but it cannot hurt you then
 			if h.t > h.warn + Tune.hit_time + (0.26 if h.by == "fist" else Tune.fade_time):
 				hazards.erase(h)
+				if h.by == "drop":
+					_place_block(h)
 		elif h.kind == "palm":
 			if h.t >= h.warn:
 				if before < h.warn:
@@ -368,7 +426,7 @@ func _run_hazards(delta: float) -> void:
 				else:
 					hazards.erase(h)
 		if hot and safe <= 0.0:
-			_hurt({"saw": "saw", "gear": "gear", "push": "fire", "fire": "fire", "volt": "volt", "clap": "hand", "swipe": "hand", "fist": "fist", "mouth": "laser", "stare": "laser", "missile": "missile", "bomb": "bomb"}.get(h.by, "burst"))
+			_hurt({"saw": "saw", "gear": "gear", "drop": "gear", "push": "fire", "fire": "fire", "volt": "volt", "clap": "hand", "swipe": "hand", "fist": "fist", "mouth": "laser", "stare": "laser", "missile": "missile", "bomb": "bomb"}.get(h.by, "burst"))
 			if state != State.FIGHT:
 				return
 	if &"warn" in born:
@@ -437,6 +495,7 @@ func _finish(won: bool) -> void:
 	end_time = 0.0
 	spark = Vector2i(-1, -1)
 	hazards.clear()
+	blocks.clear()
 	stats.best_zaps = maxi(int(stats.best_zaps), total_zaps)
 	if won:
 		stats.wins += 1

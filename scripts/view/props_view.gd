@@ -107,6 +107,10 @@ func _fly_and_cut(delta: float) -> void:
 				g.position = Kit.at(h.from, 0.2).lerp(Kit.at(h.center, 0.2), p) + Vector3(0, sin(p * PI) * 2.4, 0)
 				var way := Vector2(h.center - h.from).normalized()
 				g.basis = Basis(Vector3(way.y, 0, -way.x), PI * p)
+		elif h.by == "drop":
+			var left: float = maxf(0.0, h.warn - h.t)
+			if left < 0.4:
+				_stand(_take("barrier", _make_barrier), h.center, h.row, pow(left / 0.4, 0.8) * 15.0)
 		elif h.by == "push":
 			var at := Vector2(h.pos, h.lane) if h.side < 2 else Vector2(h.lane, h.pos)
 			_flame(Kit.at(at, 0.0), 1.15 * clampf(h.t / h.warn, 0.1, 1.0), delta)
@@ -143,6 +147,15 @@ func _fly_and_cut(delta: float) -> void:
 			var full: float = h.t / h.warn
 			b.scale = Vector3.ONE * (1.0 + 0.18 * absf(sin(full * full * 26.0)))
 			blink = maxf(blink, absf(sin(full * full * 26.0)))
+	for b: Dictionary in game.blocks:
+		b.shake = maxf(0.0, b.shake - delta * 4.0)
+		var g := _take("barrier", _make_barrier)
+		_stand(g, b.center, b.row, 0.0)
+		# every hit bends it further
+		g.rotation.z += b.hits * 0.09 + sin(b.shake * 30.0) * 0.12 * b.shake
+		g.position.y -= b.hits * 0.12
+		if b.hits > 0 and randf() < delta * 8.0 * b.hits:
+			game.fx.burst(g.position + Vector3(0, 0.8, 0), Color(1.0, 0.7, 0.3), 1, 0.6)
 	if _bomb_light:
 		_bomb_light.emission_energy_multiplier = 0.6 + blink * 4.5
 
@@ -180,6 +193,26 @@ func _make_bomb() -> Node3D:
 	Kit.part(b, Kit.rod(0.15, 0.18, 0.2), Kit.metal(Color("c9c2b4"), 0.25, 0.9), Vector3(0, 0.46, 0))
 	Kit.part(b, Kit.ball(0.1), _bomb_light, Vector3(0, 0.6, 0))
 	return b
+
+func _stand(g: Node3D, at: Vector2i, row: bool, high: float) -> void:
+	g.position = Kit.at(at, 0.15 + high)
+	g.rotation = Vector3(0, 0.0 if row else PI / 2.0, 0)
+
+## Half of a giant gear, stuck in the floor.
+func _make_barrier() -> Node3D:
+	var g := Kit.joint(self)
+	var steel := Kit.metal(Color("7d8494"), 0.35, 0.9)
+	var gold := Kit.metal(Color("d08a1e"), 0.3, 0.9)
+	var dark := Kit.metal(Color("3a3036"), 0.5, 0.8)
+	var flat_ := Vector3(90, 0, 0)
+	Kit.part(g, Kit.rod(1.25, 1.25, 0.5, 36), steel, Vector3.ZERO, flat_)
+	Kit.part(g, Kit.rod(0.92, 0.92, 0.58, 36), dark, Vector3.ZERO, flat_)
+	Kit.part(g, Kit.rod(0.5, 0.5, 0.68, 6), gold, Vector3.ZERO, flat_)
+	Kit.part(g, Kit.rod(0.22, 0.22, 0.74), Kit.light(Kit.AMBER, 2.2), Vector3.ZERO, flat_)
+	for i in 12:
+		var a := TAU * i / 12.0
+		Kit.part(g, Kit.block(Vector3(0.36, 0.42, 0.5), 0.06), steel, Vector3(cos(a), sin(a), 0) * 1.34, Vector3(0, 0, rad_to_deg(a) - 90.0))
+	return g
 
 ## A gear flips through the air like a coin and lands flat.
 func _make_gear() -> Node3D:

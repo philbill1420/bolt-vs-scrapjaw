@@ -28,6 +28,7 @@ var racks := {} ## Bomb racks at his sides.
 var _gear := {} ## Every extra part, by the move it belongs to.
 var _grown := {} ## A spring for each move: 0 = part hidden, 1 = part out.
 var _blades: Array[Node3D] = []
+var _big_gear: Node3D
 var _tick := 0.0
 
 # What he is doing now. 0 = nothing, 1 = about to fire.
@@ -144,6 +145,16 @@ func _build_gear(steel: Material, dark: Material, paint: Material, chrome: Mater
 			Kit.part(blade, Kit.plate([Vector2(-0.3, 1.0), Vector2(0.3, 1.0), Vector2(0.38, tall - 1.0), Vector2(0, tall), Vector2(-0.38, tall - 1.0)], 0.22, 0.05), dark)
 			Kit.part(blade, Kit.block(Vector3(0.18, tall - 2.2, 0.3), 0.05), _hot, Vector3(0, tall / 2.0 + 0.1, 0))
 
+	# a giant gear on his back, he throws copies of it as barriers
+	var back := Kit.joint(body, Vector3(0, 4.9, -1.7))
+	_add("barrier", back)
+	_big_gear = Kit.joint(back)
+	Kit.part(_big_gear, Kit.rod(2.0, 2.0, 0.4, 40), steel, Vector3.ZERO, Vector3(90, 0, 0))
+	Kit.part(_big_gear, Kit.rod(1.55, 1.55, 0.46, 40), dark, Vector3.ZERO, Vector3(90, 0, 0))
+	for i in 14:
+		var a := TAU * i / 14.0
+		Kit.part(_big_gear, Kit.block(Vector3(0.5, 0.55, 0.4), 0.07), steel, Vector3(cos(a), sin(a), 0) * 2.12, Vector3(0, 0, rad_to_deg(a) - 90.0))
+
 func _add(move: String, part: Node3D) -> void:
 	if not _gear.has(move):
 		_gear[move] = []
@@ -170,6 +181,7 @@ func _grow_gear(delta: float) -> void:
 		for part: Node3D in _gear[move]:
 			part.visible = size > 0.02
 			part.scale = Vector3.ONE * size
+	_big_gear.rotation.z += delta * (0.5 + 6.0 * push)
 	for b in _blades:
 		b.rotation.z -= delta * (4.0 + 22.0 * _spin)
 
@@ -240,7 +252,7 @@ func _read_moves() -> void:
 			"push":
 				if h.t < h.warn:
 					push = maxf(push, full)
-			"crack":
+			"crack", "drop":
 				if h.t < h.warn:
 					push = maxf(push, full)
 			"missile":

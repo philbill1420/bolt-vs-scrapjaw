@@ -7,6 +7,8 @@
 - Changed: one key press = one hop. Holding a key does nothing.
 - Changed: Scrapjaw has thick arms and moves his whole body to reach you.
 - Changed: the many eye lasers are gone. He pounds with his fists and the floor bursts.
+- Added: giant gear barriers that block your way. Ram one 3 times to smash it.
+- Changed: calmer buzz saws, and gears flip slower.
 - Changed: the first 3 stages are much easier. Buzz saws come in pairs and hunt you.
 - Changed: slam rings hit 50% later, the chasing laser is 25% slower, and the arm sweep warns longer in big arenas.
 - Added: fire that keeps burning, living flames and lightning build up during the fight.

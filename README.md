@@ -8,6 +8,7 @@ You are Bolt, a small robot hero with a cape. Scrapjaw is a giant evil robot. Go
 - Only the glowing tile under Bolt's feet can be hit.
 - You start with 3 hearts. Finish a stage to get 1 back. You can have up to 5.
 - The arena starts small and grows every stage.
+- Something in your way? Ram it 3 times to smash it.
 - At every checkpoint Scrapjaw gets a new weapon. Which one? Find out!
 - Every stage is a checkpoint. Lose, and you try that stage again with 3 hearts.
 

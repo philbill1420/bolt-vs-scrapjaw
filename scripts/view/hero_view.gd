@@ -118,6 +118,10 @@ func _process(delta: float) -> void:
 	var go := 1.0 - pow(1.0 - _t, 2.4)
 	var air := sin(_t * PI)
 	position = _from.lerp(Kit.at(game.cell), go) + Vector3(0, air * 0.55, 0)
+	if game.bump_t < 1.0: # rams a barrier with his shoulder
+		position += Vector3(game.bump.x, 0.25, game.bump.y) * sin(game.bump_t * PI) * 0.5
+		_yaw = atan2(game.bump.x, game.bump.y)
+		_quiet = 0.0
 	if was < 1.0 and _t >= 1.0:
 		_squash.kick(Vector3(0, -4.0, 0))
 		for s: int in [-1, 1]:
