@@ -1,6 +1,6 @@
 extends SceneTree
 ## A robot player that tests the game. Nobody needs to run this by hand.
-## godot --fixed-fps 60 -s res://tools/autoplay.gd -- seconds=120 seed=1 react=0.25 shots=1
+## godot --headless --audio-driver Dummy --fixed-fps 60 -s res://tools/autoplay.gd -- seconds=120 seed=1 react=0.25 shots=1
 ## taps = how many times a second it can press a key (people: about 7).
 ## react = how many seconds late the robot notices an attack (people: about 0.25).
 ## god=1 = the robot cannot lose, to look at every phase.
@@ -20,6 +20,7 @@ var next_tap := 0.0
 var ended := -1.0
 
 func _initialize() -> void:
+	AudioServer.set_bus_mute(0, true) # tests are always silent
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		opt[kv[0]] = float(kv[1])
