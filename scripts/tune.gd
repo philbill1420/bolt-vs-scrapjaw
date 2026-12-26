@@ -5,7 +5,7 @@ extends Node
 @export var hop_time := 0.10 ## Seconds one hop takes. Smaller = faster robot.
 @export var hearts := 3 ## Hits you can take before you lose.
 @export var safe_time := 1.2 ## Seconds you cannot be hit after a hit.
-@export var robot_size := 2.0 ## How big the robot is drawn. 1 = one tile.
+@export var robot_size := 2.0 ## How big the hero is. 1 = one tile tall.
 
 @export_group("Boss (one number per stage)")
 @export var zaps_needed: Array[int] = [6, 7, 8, 9] ## Sparks to finish each stage.

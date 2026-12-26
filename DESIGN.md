@@ -2,7 +2,7 @@
 
 **One sentence:** A small heroic robot with a cape hops around a giant steel arena, dodging a huge evil robot and grabbing sparks to zap him.
 
-- **2D or 3D:** 2D. **Genre:** one-boss dodge game. **Camera:** fixed, the whole floor is always visible.
+- **2D or 3D:** 3D models on a flat floor of tiles, always seen from the same side (plays like 2D). Looks fairly realistic (metal, shadows, smoke), but not super realistic. **Genre:** one-boss dodge game. **Camera:** fixed, the whole floor is always visible.
 - **Inspired by:** the hop, dodge and grab style of small boss games. All characters, art, attacks and sounds here are original.
 - **Main action:** hop one tile at a time. Touch a spark to zap the boss.
 - **Floor:** 15 x 8 = 120 tiles (3x a small 8 x 5 floor).
@@ -18,9 +18,9 @@ Fist crush (3x3), hand clap, giant arm sweep, shockwave, chasing laser eyes, eye
 ## Controls
 | | Move | Start / again | Start over | Pause |
 |---|---|---|---|---|
-| Keyboard | Arrows or WASD (hold to keep hopping) | Space or Enter | R | Esc or P |
+| Keyboard | Arrows or WASD. One press = one hop, holding does nothing | Space or Enter | R | Esc or P |
 | Gamepad | D-pad or left stick | A | Y | Start |
-| Touch | Slide a finger, hold to keep hopping | Tap | Tap the button | - |
+| Touch | Slide a finger. One slide = one hop | Tap | Tap the button | - |
 
 ## Palette
 Night `#1B1B3A`, Cream `#F7EBD3`, Teal `#2EC4B6`, Amber `#FFB627`, Danger red `#E4572E` (and lighter or darker mixes of these).

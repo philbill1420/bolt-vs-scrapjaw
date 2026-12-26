@@ -55,8 +55,8 @@ func _title() -> void:
 	box(Rect2(176, 270, 800, 322), Color(NIGHT, 0.94), 26, AMBER, 5)
 	words("Bolt vs. Scrapjaw", 346, 66, AMBER)
 	words("One evil robot. One hero. No mercy.", 390, 27, CREAM)
-	words("Arrow keys or WASD: hop. Hold to keep hopping.", 440, 23, CREAM)
-	words("On a phone: slide your finger to hop.", 470, 23, CREAM)
+	words("Arrow keys or WASD: one press, one hop. Mash!", 440, 23, CREAM)
+	words("On a phone: one slide, one hop.", 470, 23, CREAM)
 	if game.stats.best_time > 0.0:
 		words("Best win: %s" % clock_text(game.stats.best_time), 506, 23, TEAL.lightened(0.3))
 	_press("Click, tap or press Space to start", 560)

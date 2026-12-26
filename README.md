@@ -10,6 +10,6 @@ You are Bolt, a small robot hero with a cape. Scrapjaw is a giant evil robot. Go
 - Every stage is a checkpoint. Lose, and you try that stage again with full hearts.
 
 ## Controls
-- **Keyboard:** arrows or WASD to hop (hold to keep hopping), Space to start, R to start over after you lose, Esc to pause
+- **Keyboard:** arrows or WASD to hop (one press, one hop: mash!), Space to start, R to start over after you lose, Esc to pause
 - **Gamepad:** D-pad or left stick, A to start, Start to pause
-- **Phone:** slide your finger to hop, tap to start
+- **Phone:** slide your finger to hop (one slide, one hop), tap to start

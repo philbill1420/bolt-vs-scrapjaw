@@ -1,11 +1,12 @@
 extends SceneTree
 ## A robot player that tests the game. Nobody needs to run this by hand.
 ## godot --fixed-fps 60 -s res://tools/autoplay.gd -- seconds=120 seed=1 react=0.25 shots=1
+## taps = how many times a second it can press a key (people: about 7).
 ## react = how many seconds late the robot notices an attack (people: about 0.25).
 ## god=1 = the robot cannot lose, to look at every phase.
 
 const STEP := 0.05
-var opt := {seconds = 120.0, seed = 1.0, react = 0.25, shots = 0.0, god = 0.0}
+var opt := {seconds = 120.0, seed = 1.0, react = 0.25, shots = 0.0, god = 0.0, taps = 7.0}
 var game
 var tune
 var ran := 0.0
@@ -15,6 +16,7 @@ var shot_n := 0
 var last_hearts := 3
 var last_phase := -1
 var pressed := &""
+var next_tap := 0.0
 var ended := -1.0
 
 func _initialize() -> void:
@@ -68,7 +70,7 @@ func _process(delta: float) -> bool:
 	if pressed != &"":
 		Input.action_release(pressed)
 		pressed = &""
-	elif game.hop_t >= 1.0:
+	elif game.hop_t >= 1.0 and ran >= next_tap:
 		_think()
 	return false
 
@@ -105,7 +107,7 @@ func _hot(c: Vector2i, ahead: float) -> bool:
 
 ## Looks ahead in time for the safest first hop that also gets near the spark.
 func _think() -> void:
-	var hop: float = tune.hop_time + 0.03
+	var hop: float = maxf(tune.hop_time + 0.03, 1.0 / opt.taps)
 	var dirs := {&"": Vector2i.ZERO, &"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
 	var edge := {game.cell: &""}
 	var goal: Vector2i = game.spark if game.spark.x >= 0 else Vector2i(7, 4)
@@ -135,3 +137,4 @@ func _think() -> void:
 	if best != &"":
 		Input.action_press(best)
 		pressed = best
+		next_tap = ran + 1.0 / opt.taps - 0.01

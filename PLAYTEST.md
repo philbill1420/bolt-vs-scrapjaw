@@ -6,3 +6,4 @@
 | 2026-12-25 | first | Test robot | - | - | 12 games: 11 wins, 1 loss, 49-62 s, usually 1-2 hearts lost, all in phases 3-4 | - |
 | 2026-12-25 | second | Player | Wants an evil robot boss, a hero look, checkpoints, more time between attacks, no lingering squares | Quiet time 0.8-0.2 s -> 1.1-0.7 s after an attack fully ends; red squares 0.36 s -> 0.12 s | Test robot: 8 games, 7 wins, 47-54 s | ? |
 | 2026-12-25 | third | Player | Wants more moves and animation, a hand that crushes | 4 new moves, every attack acted out, fist for the 3x3 | Test robot: 8 games, 5 wins, 3 losses, 44-55 s | ? |
+| 2026-12-25 | fourth | Player (best 19 zaps) | More realistic look, animations are horrible, no holding keys | 3D models, light and shadows; jointed arms on springs; one press = one hop | Test robot at 7 presses a second: 8 games, 6 wins, 40-59 s; 93 fps at 1080p | ? |

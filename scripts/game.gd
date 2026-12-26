@@ -4,8 +4,6 @@ extends Node2D
 enum State { TITLE, FIGHT, LOSE, WIN }
 const COLS := 15
 const ROWS := 8
-const TILE := Vector2(66, 46)
-const FLOOR_AT := Vector2(81, 250) ## Top left corner of the floor.
 const SCREEN := Vector2(1152, 648)
 const START_OVER := Rect2(436, 508, 280, 46) ## The "start over" button on the lose screen.
 const DIRS := {&"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
@@ -40,8 +38,8 @@ var stats := {best_time = 0.0, wins = 0, tries = 0, best_zaps = 0}
 var _held: Array[StringName] = []
 var _queued := Vector2i.ZERO
 var _touch_from := Vector2.ZERO
-var _touch_dir := Vector2i.ZERO
-@onready var fx = $Fx
+var _touch_done := true ## One slide of the finger = one hop.
+@onready var fx = $World/Fx
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -80,14 +78,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		used_touch = true
 		_touch_from = event.position
-		_touch_dir = Vector2i.ZERO
-	if event is InputEventScreenDrag:
+		_touch_done = not event.pressed
+	if event is InputEventScreenDrag and not _touch_done:
 		var move: Vector2 = event.position - _touch_from
 		if move.length() > 26.0:
-			_touch_dir = Vector2i(signi(int(move.x)), 0) if absf(move.x) > absf(move.y) else Vector2i(0, signi(int(move.y)))
-			if hop_t >= 1.0 or _queued == Vector2i.ZERO:
-				_queued = _touch_dir
-			_touch_from = event.position - move.normalized() * 14.0
+			_queued = Vector2i(signi(int(move.x)), 0) if absf(move.x) > absf(move.y) else Vector2i(0, signi(int(move.y)))
+			_touch_done = true
 	var click: bool = (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed
 	if state != State.FIGHT and end_time > 0.7 and (click or event.is_action_pressed(&"start") or event.is_action_pressed(&"restart")):
 		var over: bool = event.is_action_pressed(&"restart") or (click and START_OVER.has_point(event.position - position))
@@ -129,7 +125,7 @@ func start_fight(stage := 0) -> void:
 	spark = Vector2i(-1, -1)
 	spark_wait = 0.3
 	_queued = Vector2i.ZERO
-	_touch_dir = Vector2i.ZERO
+	_touch_done = true
 	stats.tries += 1
 	Sfx.play("phase")
 	Sfx.music(true, 1.0 + phase * 0.07)
@@ -143,7 +139,7 @@ func _process(delta: float) -> void:
 	flash = maxf(0.0, flash - delta * 3.0)
 	shake_power = maxf(0.0, shake_power - delta * 40.0)
 	var view := get_viewport_rect().size
-	position = (view - SCREEN) / 2.0 + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake_power * Tune.shake
+	position = (view - SCREEN) / 2.0
 	if state != State.FIGHT:
 		return
 	time += delta
@@ -154,6 +150,7 @@ func _process(delta: float) -> void:
 		_boss(delta)
 		_run_hazards(delta)
 
+## One press = one hop. Holding a key does nothing, so you have to mash!
 func _hop(delta: float) -> void:
 	for action: StringName in DIRS:
 		if Input.is_action_pressed(action):
@@ -166,10 +163,6 @@ func _hop(delta: float) -> void:
 	if hop_t < 1.0:
 		return
 	var dir := _queued
-	if dir == Vector2i.ZERO and not _held.is_empty():
-		dir = DIRS[_held.back()]
-	if dir == Vector2i.ZERO:
-		dir = _touch_dir
 	_queued = Vector2i.ZERO
 	if dir == Vector2i.ZERO:
 		return
@@ -197,8 +190,8 @@ func _sparks(delta: float) -> void:
 		return
 	if spark != cell:
 		return
-	fx.zap(center(spark) - Vector2(0, 40), Vector2(576, 140))
-	fx.burst(center(spark), Color("2EC4B6"), 14)
+	fx.zap(Kit.at(spark, 1.2), $World/Boss.core.global_position + Vector3(0, 0, 0.5))
+	fx.burst(Kit.at(spark, 0.8), Color(0.2, 1.0, 0.9), 26)
 	spark = Vector2i(-1, -1)
 	spark_wait = Tune.spark_delay
 	zaps += 1
@@ -256,7 +249,7 @@ func _run_hazards(delta: float) -> void:
 				if h.by == "fist":
 					Sfx.play("slam", randf_range(0.9, 1.1))
 					shake_power = maxf(shake_power, 13.0)
-					fx.dust(center(h.center))
+					fx.dust(Kit.at(h.center), 1.25)
 				else:
 					Sfx.play("roar" if h.by == "roar" else "laser", randf_range(0.9, 1.1))
 					shake_power = maxf(shake_power, 4.0)
@@ -277,15 +270,13 @@ func _run_hazards(delta: float) -> void:
 					if h.by == "clap" and h.side == 0:
 						Sfx.play("slam", 1.25)
 						shake_power = maxf(shake_power, 12.0)
-						fx.dust(FLOOR_AT + Vector2(h.pos + 1.0, h.top + 1.5) * TILE)
+						fx.dust(Kit.at(Vector2(h.pos + 0.5, h.top + 1.0), 0.8))
 		elif h.kind == "chase":
 			if h.t >= h.warn:
 				if before < h.warn:
 					Sfx.play("laser", 0.7)
 				h.pos = h.pos.move_toward(Vector2(cell), h.speed * delta)
 				hot = h.pos.distance_to(Vector2(cell)) < 0.75
-				if randf() < 0.5:
-					fx.burst(FLOOR_AT + (h.pos + Vector2(0.5, 0.5)) * TILE, Color("FFB627"), 1)
 				if h.t > h.warn + h.last:
 					hazards.erase(h)
 		elif h.t >= h.warn:
@@ -323,7 +314,8 @@ func _aim_palm(h: Dictionary) -> void:
 	if h.by == "clap": # both hands arrive at the same moment
 		h.stop = cell.x + (-0.5 if h.side == 0 else 0.5)
 		h.speed = absf(h.stop - h.pos) / 0.42
-	else:
+	else: # the arm comes from Scrapjaw, so the safe rows are always at the front
+		h.top = 0
 		h.stop = COLS + 1.0 if h.side == 0 else -2.0
 
 func _aim(radius: int) -> Dictionary:
@@ -342,7 +334,8 @@ func _hurt(by: String) -> void:
 	flash = 1.0
 	shake_power = 14.0
 	hurt_by = by
-	fx.burst(center(cell) - Vector2(0, 30), Color("E4572E"), 22)
+	fx.burst(Kit.at(cell, 0.9), Color(1.0, 0.4, 0.15), 34, 1.1)
+	fx.flash(Kit.at(cell, 1.5), Color(1.0, 0.3, 0.1), 6.0)
 	Sfx.play("hurt")
 	if hearts <= 0:
 		_finish(false)
@@ -359,13 +352,10 @@ func _finish(won: bool) -> void:
 			stats.best_time = time
 		shake_power = 24.0
 		for i in 5:
-			fx.burst(Vector2(456 + i * 60, 140), Color("FFB627"), 20)
+			fx.burst(Vector3(i * 1.6 - 3.2, 3.0, -5.5), Color(1.0, 0.7, 0.25), 30, 1.3)
 	Sfx.music(false)
 	Sfx.play("win" if won else "lose")
 	_save_stats()
-
-func center(c: Vector2i) -> Vector2:
-	return FLOOR_AT + (Vector2(c) + Vector2(0.5, 0.5)) * TILE
 
 func total_needed() -> int:
 	var sum := 0

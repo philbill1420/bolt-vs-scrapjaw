@@ -145,7 +145,7 @@ func swipe() -> void:
 	var count := 1 + int(phase >= 2) + int(phase >= 3)
 	var side := randi() % 2
 	for i in count:
-		game.hazards.append({kind = "palm", delay = i * (warn() + 1.1), warn = warn() + 0.3, t = 0.0, side = (side + i) % 2, top = 0, rows = 5,
+		game.hazards.append({kind = "palm", delay = i * (warn() + 1.1), warn = warn() + 0.3, t = 0.0, side = (side + i) % 2, top = 0, rows = 5 + randi() % 2,
 			pos = -1.0 if (side + i) % 2 == 0 else float(COLS), stop = 0.0, speed = 11.0 + phase * 1.5, by = "swipe"})
 
 ## Laser eyes that chase you. Keep moving!
