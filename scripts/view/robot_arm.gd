@@ -3,6 +3,7 @@ extends Node3D
 ## A heavy robot arm: shoulder, elbow, wrist and four fingers.
 ## You tell it where the hand should be. It works out the elbow by itself.
 
+const BONE := 3.5 ## Normal length of the upper arm and of the forearm.
 const SIZE := 1.22 ## Hand size. The fist is as wide as three tiles.
 
 var side := 1
@@ -16,28 +17,23 @@ var _elbow := Node3D.new()
 var _knuckles: Array[Node3D] = []
 var _tips: Array[Node3D] = []
 var _thumb: Node3D
-var _elbow_at := Spring.new(Vector3.ZERO, 3.0, 0.8)
+var _hold := 0.0
+var _hold_at := Vector3.ZERO
 var _started := false
 
 func build(which: int, steel: Material, dark: Material, paint: Material, chrome: Material, lamp: Material) -> void:
 	side = which
 	for n: Node3D in [_upper, _fore, _elbow, hand]:
 		add_child(n)
-	# upper arm: a piston inside a sleeve
-	_upper.set_meta("rod", Kit.part(_upper, Kit.rod(0.26, 0.26, 1.0), chrome))
-	Kit.part(_upper, Kit.rod(0.44, 0.52, 1.7), dark, Vector3(0, 1.5, 0))
-	Kit.part(_upper, Kit.block(Vector3(0.95, 1.3, 0.95), 0.2), paint, Vector3(0, 1.5, 0))
+	# upper arm: thick armour sections that slide over each other a little
+	_sections(_upper, 0.42, [Vector3(1.0, 1.35, 1.0), Vector3(1.12, 1.35, 1.12), Vector3(0.96, 1.3, 0.96)], [paint, steel, paint], dark)
 	# elbow
-	Kit.part(_elbow, Kit.ball(0.55), dark)
-	Kit.part(_elbow, Kit.rod(0.42, 0.42, 1.25), chrome, Vector3.ZERO, Vector3(0, 0, 90))
-	# forearm: thicker at the wrist, with armour and cables
-	_fore.set_meta("rod", Kit.part(_fore, Kit.rod(0.3, 0.3, 1.0), chrome))
-	Kit.part(_fore, Kit.rod(0.72, 0.46, 2.5), steel, Vector3(0, -1.7, 0))
-	Kit.part(_fore, Kit.block(Vector3(1.5, 1.7, 0.7), 0.16), paint, Vector3(0, -1.5, 0.42))
-	Kit.part(_fore, Kit.block(Vector3(1.62, 0.3, 1.5), 0.1), dark, Vector3(0, -0.62, 0))
-	Kit.part(_fore, Kit.block(Vector3(0.5, 0.9, 0.1), 0.04), lamp, Vector3(0, -1.5, 0.79))
-	for x: int in [-1, 1]:
-		Kit.part(_fore, Kit.rod(0.12, 0.12, 2.6, 10), chrome, Vector3(x * 0.62, -1.8, -0.35))
+	Kit.part(_elbow, Kit.ball(0.72), dark)
+	Kit.part(_elbow, Kit.rod(0.5, 0.5, 1.55), chrome, Vector3.ZERO, Vector3(0, 0, 90))
+	# forearm: gets thicker towards the wrist
+	_sections(_fore, 0.46, [Vector3(1.5, 1.4, 1.35), Vector3(1.36, 1.4, 1.22), Vector3(1.14, 1.3, 1.08)], [steel, paint, steel], dark)
+	var plate_: Node3D = _fore.get_meta("parts")[1]
+	Kit.part(plate_, Kit.block(Vector3(0.5, 0.8, 0.1), 0.04), lamp, Vector3(0, 0, 0.63))
 	# hand: palm faces -Z, fingers point down (-Y)
 	Kit.part(hand, Kit.rod(0.5, 0.58, 0.5), dark, Vector3(0, 0.85, 0))
 	Kit.part(hand, Kit.block(Vector3(2.3, 1.25, 0.8), 0.22), steel, Vector3(0, 0.1, 0))
@@ -57,6 +53,18 @@ func build(which: int, steel: Material, dark: Material, paint: Material, chrome:
 	_thumb = Kit.joint(hand, Vector3(-side * 1.15, 0.0, -0.2))
 	Kit.part(_thumb, Kit.block(Vector3(0.46, 0.85, 0.5), 0.14), steel, Vector3(0, -0.4, 0))
 	Kit.part(_thumb, Kit.rod(0.19, 0.0, 0.45, 10), chrome, Vector3(0, -0.98, 0))
+
+## Makes one bone: a dark core with three armour sections around it.
+func _sections(bone: Node3D, core: float, sizes: Array, paints: Array, dark: Material) -> void:
+	bone.set_meta("rod", Kit.part(bone, Kit.rod(core, core, 1.0), dark))
+	var parts: Array = []
+	for i in 3:
+		parts.append(Kit.part(bone, Kit.block(sizes[i], 0.2), paints[i]))
+	bone.set_meta("parts", parts)
+
+## How long the two bones are now. 1 = normal length.
+func stretch() -> float:
+	return maxf(_elbow.position.distance_to(_upper.position), _elbow.position.distance_to(_fore.position)) / BONE
 
 ## Moves the arm for this frame. hold_elbow keeps the elbow at a fixed place.
 func reach(shoulder: Vector3, goal: Vector3, facing: Basis, grip: float, speed: float, delta: float, exact := false, hold_elbow := Vector3.INF) -> void:
@@ -79,15 +87,17 @@ func reach(shoulder: Vector3, goal: Vector3, facing: Basis, grip: float, speed: 
 	_thumb.rotation = Vector3(lerpf(0.2, 1.2, curl), 0, -side * lerpf(0.7, -0.35, curl))
 	var wrist: Vector3 = hand.transform * Vector3(0, 0.95, 0)
 	var line := wrist - shoulder
-	var long := maxf(3.1, line.length() * 0.56)
-	var out := (Vector3(side * 1.0, 0.75, 0.1) - line.normalized() * Vector3(side * 1.0, 0.75, 0.1).dot(line.normalized())).normalized()
+	# both bones keep their length. Only when that is too short do the sections slide out.
+	var long := maxf(BONE, line.length() * 0.503)
+	var pole := Vector3(side * 1.0, 0.55, -0.35)
+	var out := (pole - line.normalized() * pole.dot(line.normalized())).normalized()
 	var bend := (shoulder + wrist) / 2.0 + out * sqrt(maxf(0.0, long * long - line.length_squared() / 4.0))
+	_hold = lerpf(_hold, 0.0 if hold_elbow == Vector3.INF else 1.0, Kit.ease_to(12.0, delta))
 	if hold_elbow != Vector3.INF:
-		bend = hold_elbow
-	if _started:
-		bend = _elbow_at.follow(bend, delta)
-	else:
-		_elbow_at.snap(bend)
+		_hold_at = hold_elbow
+	# let go of the fixed elbow when it would stretch the arm
+	var far := maxf(_hold_at.distance_to(shoulder), _hold_at.distance_to(wrist)) / BONE
+	bend = bend.lerp(_hold_at, _hold * clampf((1.55 - far) / 0.3, 0.0, 1.0))
 	_started = true
 	_elbow.position = bend
 	_elbow.basis = Kit.aim((wrist - bend).normalized())
@@ -106,3 +116,6 @@ func _bone(bone: Node3D, from: Vector3, to: Vector3, down := false) -> void:
 	var rod: Node3D = bone.get_meta("rod")
 	rod.scale.y = line.length()
 	rod.position.y = line.length() / 2.0 * (-1.0 if down else 1.0)
+	var parts: Array = bone.get_meta("parts")
+	for i in 3:
+		parts[i].position.y = line.length() * [0.24, 0.52, 0.8][i] * (-1.0 if down else 1.0)

@@ -10,6 +10,8 @@ var puffs: Array[Dictionary] = []
 var zaps: Array[Dictionary] = []
 var _bit_mesh: MultiMesh
 var _puff_mesh: MultiMesh
+var _ring := MeshInstance3D.new()
+var _ring_t := 1.0
 var _beams: Array[Node3D] = []
 var _used := 0
 var _flashes: Array[OmniLight3D] = []
@@ -38,6 +40,14 @@ func _ready() -> void:
 	var card := QuadMesh.new()
 	card.material = soft
 	_puff_mesh = _many(card, PUFFS)
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = 0.93
+	hoop.outer_radius = 1.0
+	_ring.mesh = hoop
+	_ring.material_override = _paint(Color(1.0, 0.45, 0.15), 0.6)
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	add_child(_ring)
 	for i in 3:
 		var l := OmniLight3D.new()
 		l.omni_range = 7.0
@@ -97,12 +107,17 @@ func dust(at: Vector3, power := 1.0) -> void:
 	burst(at + Vector3(0, 0.2, 0), Color(1.0, 0.65, 0.25), int(20 * power), 0.9)
 	flash(at + Vector3(0, 1.2, 0), Color("ffb070"), 4.0 * power)
 
-## Sparks from tiles that were hit by a laser.
+## A ring of air that rolls over the arena when he roars.
+func wave(at: Vector3) -> void:
+	_ring.position = at
+	_ring_t = 0.0
+
+## Energy bursts out of the tiles that are hit.
 func splash(cells: Dictionary) -> void:
 	var keys := cells.keys()
 	keys.shuffle()
-	for c: Vector2i in keys.slice(0, 26):
-		burst(Kit.at(c, 0.1), Color(1.0, 0.45, 0.15), 3, 0.7)
+	for c: Vector2i in keys.slice(0, 40):
+		burst(Kit.at(c, 0.1), Color(1.0, 0.5, 0.18), 5, 0.9)
 		if randf() < 0.5:
 			puff(Kit.at(c, 0.3), Vector3(0, 1.4, 0), 0.8, 0.5, Color(0.5, 0.42, 0.4, 0.3))
 
@@ -173,6 +188,9 @@ func _process(delta: float) -> void:
 		_puff_mesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * p.size * (0.6 + age * 1.6)), p.at))
 		_puff_mesh.set_instance_color(i, Color(p.color, p.color.a * minf(1.0, age * 8.0) * (1.0 - age)))
 	_puff_mesh.visible_instance_count = puffs.size()
+	_ring_t = minf(1.0, _ring_t + delta * 2.2)
+	_ring.visible = _ring_t < 1.0
+	_ring.scale = Vector3(1.0 + _ring_t * 15.0, 1.0, 1.0 + _ring_t * 15.0)
 	for z in zaps:
 		var last: Vector3 = z.from
 		for i in range(1, 9):

@@ -13,7 +13,7 @@
 - **Players:** solo only.
 
 ## Scrapjaw's moves
-Fist crush (3x3), hand clap, giant arm sweep, shockwave, chasing laser eyes, eye-laser stripes and checkerboard, mouth-laser cross, roar blast with safe islands, scrap blocks, scrap wall.
+Fist crush (3x3), hand clap, giant arm sweep, shockwave, chasing laser eyes, pounding fists that make the floor burst (stripes and checkerboard), mouth-laser cross, roar blast with safe islands, scrap blocks, scrap wall.
 
 ## Controls
 | | Move | Start / again | Start over | Pause |

@@ -236,6 +236,11 @@ func _run_hazards(delta: float) -> void:
 			if h.kind == "tiles" and h.cells.is_empty():
 				h.cells = _aim(h.target)
 				h.center = cell
+				if h.by == "fist": # he uses the arm that is closest
+					if cell.x > 9:
+						h.hand = 1
+					elif cell.x < 5:
+						h.hand = -1
 				if h.has("rings"):
 					_add_rings(h)
 			if h.kind == "palm":
@@ -251,8 +256,12 @@ func _run_hazards(delta: float) -> void:
 					shake_power = maxf(shake_power, 13.0)
 					fx.dust(Kit.at(h.center), 1.25)
 				else:
-					Sfx.play("roar" if h.by == "roar" else "laser", randf_range(0.9, 1.1))
-					shake_power = maxf(shake_power, 4.0)
+					Sfx.play({"roar": "roar", "mouth": "laser"}.get(h.by, "slam"), randf_range(1.15, 1.3) if h.by in ["pound", "ground"] else 1.0)
+					shake_power = maxf(shake_power, 8.0 if h.by == "pound" else 5.0)
+					if h.by == "pound":
+						fx.dust(Vector3(h.hand * 5.7, 0.2, -4.3), 0.8)
+					elif h.by == "roar":
+						fx.wave(Vector3(0, 0.3, -4.2))
 					fx.splash(h.cells)
 			hot = h.t >= h.warn and h.t < h.warn + Tune.hit_time and h.cells.has(cell)
 			# a fist needs a moment to lift off again, but it cannot hurt you then
@@ -289,7 +298,7 @@ func _run_hazards(delta: float) -> void:
 			if h.pos < -1.5 or h.pos > (COLS if h.side < 2 else ROWS) + 0.5:
 				hazards.erase(h)
 		if hot and safe <= 0.0:
-			_hurt({"cube": "scrap", "palm": "hand"}.get(h.kind, "fist" if h.get("by") == "fist" else "laser"))
+			_hurt({"cube": "scrap", "palm": "hand"}.get(h.kind, "fist" if h.get("by") == "fist" else ("laser" if h.get("by") in ["mouth", "stare"] else "burst")))
 			if state != State.FIGHT:
 				return
 	if &"warn" in born:

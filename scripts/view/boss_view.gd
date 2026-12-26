@@ -133,7 +133,10 @@ func _read_moves() -> void:
 			continue
 		var full := clampf(h.t / h.warn, 0.0, 1.0)
 		match h.by:
-			"eyes", "mouth", "roar":
+			"pound":
+				if h.t < h.warn:
+					knock[h.hand] = maxf(knock[h.hand], full)
+			"mouth", "roar":
 				if h.t < h.warn:
 					set(h.by, maxf(get(h.by), full))
 				else:
@@ -149,10 +152,21 @@ func _read_moves() -> void:
 				if h.t < h.warn:
 					knock[s] = maxf(knock[s], full)
 			"fist":
-				if job[h.hand].is_empty() or h.t < job[h.hand].t: # the newest punch wins
+				# finish a punch before the same hand starts the next one
+				if job[h.hand].is_empty() or job[h.hand].t > job[h.hand].warn + 0.12:
 					job[h.hand] = h
 			"clap", "swipe":
 				job[-1 if h.side == 0 else 1] = h
+
+var _side_step := 0.0
+var _lunge := 0.0
+
+## Moves the whole body towards a place that one hand must reach.
+func _go_near(s: int, place: Vector3, how_much: float) -> void:
+	_side_step += (place.x - s * 3.4) * how_much
+	_lunge = maxf(_lunge, clampf((place.z + 4.5) / 6.0, 0.0, 1.3) * minf(how_much * 2.0, 1.0))
+	_bob.hz = 2.6
+	_lean.hz = 2.4
 
 func _process(delta: float) -> void:
 	if get_tree().paused:
@@ -166,6 +180,10 @@ func _process(delta: float) -> void:
 	var dying: float = game.end_time if beaten else 0.0
 	_power = lerpf(_power, 0.0 if dying > 1.2 else 1.0, Kit.ease_to(3.0, delta))
 
+	_side_step = 0.0
+	_lunge = 0.0
+	_bob.hz = 1.1
+	_lean.hz = 1.3
 	# --- body: breathes, leans into punches, rocks back when zapped ---
 	var lean := Vector3(sin(t * 1.5) * 0.02, sin(t * 0.7) * 0.05, sin(t * 0.9) * 0.02)
 	var spot := HOME + Vector3(sin(t * 0.7) * 0.25, sin(t * 1.5) * 0.12, 0)
@@ -177,12 +195,16 @@ func _process(delta: float) -> void:
 		if h.by == "fist":
 			var hitting: bool = h.t > h.warn - 0.16
 			lean += Vector3(0.22, -s * 0.24, -s * 0.05) if hitting else Vector3(-0.16, s * 0.24, s * 0.10) * full
-			spot += Vector3(0, -0.2, 0.7) if hitting else Vector3(0, 0.35, -0.4) * full
+			spot += Vector3(0, -0.2, 0.5) if hitting else Vector3(0, 0.35, 0.0) * full
+			_go_near(s, Kit.at(h.center), smoothstep(0.0, 0.5, full))
 		elif h.by == "swipe":
-			lean += Vector3(0.12, (0.4 if h.pos > 7.0 else -0.4) * (1.0 if full >= 1.0 else -0.4), 0)
-			spot.z += 0.4
+			lean.y += (0.22 if s < 0 else -0.22) * (1.0 if full >= 1.0 else -0.6)
+			_go_near(s, Kit.at(Vector2(h.pos, 3.0)), full)
+			_bob.hz = 6.0 # his whole body goes with the arm
 		else:
-			lean.x += 0.12 if full >= 1.0 else -0.06
+			# both hands: stand between them
+			_go_near(s, Kit.at(Vector2(h.pos, h.top + 1.0)) + Vector3(s * 3.4, 0, 0), 0.5)
+			_bob.hz = 5.0 if full >= 1.0 else 2.6
 	if push > 0.0:
 		lean.x += -0.2 * push
 		spot.y += 0.5 * push
@@ -202,6 +224,9 @@ func _process(delta: float) -> void:
 		lean = Vector3(0.42, 0.1, 0.16) * minf(1.0, dying) + Vector3(sin(t * 40.0), 0, cos(t * 37.0)) * 0.03 * _power
 		spot = HOME + Vector3(0.3, -1.9 * smoothstep(0.5, 2.0, dying), 0.3)
 		_blow_up(delta)
+	# slide sideways and bend forward, so the arms do not have to stretch
+	spot += Vector3(clampf(_side_step, -8.5, 8.5), -0.3 * _lunge, 2.3 * _lunge)
+	lean.x += 0.42 * _lunge
 	body.position = _bob.follow(spot, delta)
 	body.rotation = _lean.follow(lean, delta)
 
@@ -219,7 +244,7 @@ func _process(delta: float) -> void:
 	head.rotation = _nod.follow(nod, delta)
 	var open := 0.05 + 0.05 * absf(sin(t * 1.5)) + mouth * 0.42 + roar * 0.8 + (0.75 if rage else 0.0)
 	for h in fired:
-		open = maxf(open, 0.75 if h.by != "eyes" else 0.2)
+		open = maxf(open, 0.75)
 	if beaten:
 		open = 0.6
 	jaw.rotation.x = clampf(_open.follow(Vector3(open, 0, 0), delta).x, 0.0, 0.95)
@@ -261,7 +286,7 @@ func _act(s: int, delta: float, rage: bool, beaten: bool) -> void:
 		var bang: float = maxf(push, knock[s])
 		if bang > 0.0:
 			up = sin(minf(bang / 0.8, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.86, 1.0, bang))
-			goal.y += up * (3.6 if push > 0.0 else 1.8)
+			goal.y += up * 3.4
 			goal.z -= up * 0.8
 			face = Basis.from_euler(Vector3(lerpf(-1.45, -0.7, up), s * 0.12, 0))
 			grip = 0.85
@@ -319,7 +344,7 @@ func _act(s: int, delta: float, rage: bool, beaten: bool) -> void:
 		grip = 0.1
 		var x: float = h.pos if h.t >= h.warn else h.pos - way * (0.3 + 1.2 * h.t / h.warn)
 		goal = Kit.at(Vector2(x, h.rows - 2.2), 1.0 + (1.2 * sin(h.t / h.warn * PI) if h.t < h.warn else 0.0))
-		elbow = Kit.at(Vector2(x, -1.6), 1.5)
+		elbow = Kit.at(Vector2(x, h.rows - 6.6), 1.9)
 		speed = 3.2 if h.t < h.warn else 9.0
 		exact = h.t >= h.warn
 		if exact and randf() < delta * 60.0:
@@ -344,11 +369,6 @@ func _shoot(delta: float) -> void:
 			continue
 		if h.by == "mouth":
 			game.fx.beam(lips, Kit.at(h.center, 0.05), 0.85, red)
-		else:
-			var keys: Array = h.cells.keys()
-			for i in 6:
-				var c: Vector2i = keys[(i * 2 + 1) * keys.size() / 12]
-				game.fx.beam(lips if h.by == "roar" else spots[int(c.x > 7)], Kit.at(c, 0.05), 0.3, red)
 	if not stare.is_empty():
 		var goal := Kit.at(stare.pos, 0.05)
 		var on: bool = stare.t >= stare.warn

@@ -36,7 +36,7 @@ func next(p: int) -> void:
 func warn() -> float:
 	return Tune.warn_time[phase]
 
-## by = which part of Scrapjaw does it, so he can act it out: "eyes", "mouth", "roar", "fist" or "ground".
+## by = which part of Scrapjaw does it, so he can act it out: "pound", "mouth", "roar", "fist" or "ground".
 func tiles(delay: float, warn_t: float, cells: Dictionary, by: String) -> void:
 	game.hazards.append({kind = "tiles", delay = delay, warn = warn_t, t = 0.0, cells = cells, target = 0, by = by, center = Vector2i(7, 4), hand = 1})
 
@@ -58,7 +58,7 @@ func aimed_cube(delay: float) -> void:
 ## He tries to crush you with one fist, then the other.
 func crush() -> void:
 	var count := 4 + phase
-	var gap := warn() * 0.72
+	var gap := warn() + 0.12 # one fist lands before the next one starts
 	for i in count:
 		aimed(i * gap, warn(), 1, "fist", -1 if i % 2 == 0 else 1)
 
@@ -91,7 +91,8 @@ func _flip(side_of: Callable, count: int) -> void:
 			for y in ROWS:
 				if side_of.call(Vector2i(x, y)) == (start + i) % 2:
 					cells[Vector2i(x, y)] = true
-		tiles(i * gap, warn(), cells, "eyes")
+		tiles(i * gap, warn(), cells, "pound")
+		game.hazards.back().hand = -1 if i % 2 == 0 else 1 # left fist, right fist
 
 ## A big plus sign, centred on you.
 func cross() -> void:

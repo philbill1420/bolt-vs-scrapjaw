@@ -5,6 +5,8 @@
 - Changed: the boss is Scrapjaw, an evil robot, and Bolt looks like a hero.
 - Changed: everything is now 3D with real light, shadows, smoke and sparks, and all animation is new.
 - Changed: one key press = one hop. Holding a key does nothing.
+- Changed: Scrapjaw has thick arms and moves his whole body to reach you.
+- Changed: the many eye lasers are gone. He pounds with his fists and the floor bursts.
 - Added: four new moves (hand clap, giant arm sweep, chasing laser eyes, shockwave), and Scrapjaw acts out every attack. The 3x3 attack is now a crushing fist.
 - Added: a checkpoint at every stage.
 - Changed: more time between attacks, and red squares vanish right after they hit.
