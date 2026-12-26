@@ -128,14 +128,17 @@ func gear(on_you := true) -> void:
 	var pos := (low + randi() % 3) if way > 0 else (high - 1 - randi() % 3)
 	var from := pos - 4 * way
 	var i := 0
+	var first := maxf(warn() + 0.1, hop) # the first flip gets its full time too
 	while pos >= low - 1 and pos <= high:
 		var at := Vector2i(pos, lane) if across else Vector2i(lane, pos)
-		tiles(i * hop, warn() + 0.1, pick(func(c: Vector2i) -> bool: return maxi(absi(c.x - at.x), absi(c.y - at.y)) <= 1), "gear", at, -1 if at.x < 7 else 1)
+		var warn_t := first if i == 0 else warn() + 0.1
+		tiles(first + i * hop - warn_t, warn_t, pick(func(c: Vector2i) -> bool: return maxi(absi(c.x - at.x), absi(c.y - at.y)) <= 1), "gear", at, -1 if at.x < 7 else 1)
 		game.hazards.back().from = Vector2i(from, lane) if across else Vector2i(lane, from)
 		game.hazards.back().hop = hop
 		from = pos
 		pos += 4 * way
 		i += 1
+	game.hazards.back().out = Vector2i(pos, lane) if across else Vector2i(lane, pos) # it flips away over the edge
 
 ## Every other row (or column), then the ones between.
 func stripes() -> void:

@@ -7,6 +7,7 @@ var _glow := OmniLight3D.new()
 var _seen := Vector2i(-1, -1)
 var _grow := 0.0
 var _pools := {}
+var _leaving: Array[Dictionary] = [] ## Gears that flip away over the edge.
 var _taken := {}
 var _bomb_light: StandardMaterial3D
 
@@ -64,13 +65,36 @@ func _take(kind: String, maker: Callable) -> Node3D:
 	_pools[kind][n].visible = true
 	return _pools[kind][n]
 
+## Draws a bouncing gear on its way to its next landing.
+func _flip(h: Dictionary) -> void:
+	var left: float = maxf(h.delay, 0.0) + h.warn - h.t
+	if left > 0.0 and left <= h.hop + 0.06: # a tiny bit early, so there is no blink
+		_draw_gear(h.from, h.center, maxf(0.0, 1.0 - left / h.hop))
+	elif left <= 0.0 and h.has("out") and not h.has("gone"):
+		h.gone = true
+		_leaving.append({from = h.center, to = h.out, p = -left / h.hop, hop = h.hop})
+		_draw_gear(h.center, h.out, -left / h.hop)
+
+func _draw_gear(from: Vector2i, to: Vector2i, p: float, drop := 0.0) -> void:
+	var g := _take("gear", _make_gear)
+	g.position = Kit.at(from, 0.2).lerp(Kit.at(to, 0.2), p) + Vector3(0, sin(minf(p, 1.0) * PI) * 2.4 - drop, 0)
+	var way := Vector2(to - from).normalized()
+	g.basis = Basis(Vector3(way.y, 0, -way.x), PI * p)
+
 func _fly_and_cut(delta: float) -> void:
 	_taken.clear()
 	for list: Array in _pools.values():
 		for n: Node3D in list:
 			n.visible = false
+	for l: Dictionary in _leaving.duplicate(): # these cannot hurt you any more
+		_draw_gear(l.from, l.to, l.p, maxf(0.0, l.p - 0.6) * 12.0)
+		l.p += delta / l.hop
+		if l.p > 1.5:
+			_leaving.erase(l)
 	var blink := 0.0
 	for h: Dictionary in game.hazards:
+		if h.by == "gear": # also before its next landing lights up, so it never disappears
+			_flip(h)
 		if h.delay >= 0.0:
 			continue
 		if h.by == "saw":
@@ -100,13 +124,6 @@ func _fly_and_cut(delta: float) -> void:
 			m.get_child(0).scale.y = randf_range(0.7, 1.3)
 			if m.position.y < 9.0 and was.distance_to(m.position) < 4.0 and randf() < delta * 45.0:
 				game.fx.puff(m.position - way * 0.9, -way * 0.6, 0.55, 0.5, Color(0.6, 0.56, 0.55, 0.45))
-		elif h.by == "gear":
-			if h.t < h.warn and h.warn - h.t <= h.hop:
-				var g := _take("gear", _make_gear)
-				var p: float = 1.0 - (h.warn - h.t) / h.hop
-				g.position = Kit.at(h.from, 0.2).lerp(Kit.at(h.center, 0.2), p) + Vector3(0, sin(p * PI) * 2.4, 0)
-				var way := Vector2(h.center - h.from).normalized()
-				g.basis = Basis(Vector3(way.y, 0, -way.x), PI * p)
 		elif h.by == "drop":
 			var left: float = maxf(0.0, h.warn - h.t)
 			if left < 0.4:
