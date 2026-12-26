@@ -7,6 +7,10 @@
 - Changed: one key press = one hop. Holding a key does nothing.
 - Changed: Scrapjaw has thick arms and moves his whole body to reach you.
 - Changed: the many eye lasers are gone. He pounds with his fists and the floor bursts.
+- Changed: the first 3 stages are much easier. Buzz saws come in pairs and hunt you.
+- Changed: slam rings hit 50% later, the chasing laser is 25% slower, and the arm sweep warns longer in big arenas.
+- Added: fire that keeps burning, living flames and lightning build up during the fight.
+- Changed: bouncing gears and fire walls replace the rolling scrap blocks.
 - Added: 8 stages. The arena starts small and grows. Scrapjaw starts with 3 moves and gets a new weapon at every checkpoint.
 - Added: missiles, buzz saws, bombs, floor cracks, half-arena wipes and a flying rocket fist.
 - Added: finish a stage to get a heart back, up to 5.

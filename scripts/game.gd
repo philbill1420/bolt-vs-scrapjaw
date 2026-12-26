@@ -138,6 +138,7 @@ func start_fight(stage := 0) -> void:
 	end_time = 0.0
 	anger = 0.0
 	attacks.last = ""
+	attacks._wait = 3.0
 	healed = 0.0
 	rest = 1.6
 	spark = Vector2i(-1, -1)
@@ -204,7 +205,7 @@ func _sparks(delta: float) -> void:
 			while true:
 				spark = attacks.any_cell()
 				var far := absi(spark.x - cell.x) + absi(spark.y - cell.y)
-				if far >= Tune.spark_distance:
+				if far >= Tune.spark_distance and not hazards.any(func(h: Dictionary) -> bool: return h.get("cell") == spark):
 					break
 		return
 	if spark != cell:
@@ -239,7 +240,9 @@ func _sparks(delta: float) -> void:
 
 func _boss(delta: float) -> void:
 	anger = maxf(0.0, anger - delta)
-	if not hazards.is_empty():
+	if anger <= 0.0:
+		attacks.over_time(delta)
+	if hazards.any(func(h: Dictionary) -> bool: return not h.has("extra")):
 		return # the last attack is still going
 	rest -= delta
 	if rest <= 0.0:
@@ -253,9 +256,9 @@ func _run_hazards(delta: float) -> void:
 			h.delay -= delta
 			if h.delay > 0.0:
 				continue
-			if h.kind == "aim_cube":
+			if h.kind == "later":
 				hazards.erase(h)
-				attacks.aimed_cube(0.001)
+				h.make.call()
 				continue
 			if h.kind == "tiles" and h.cells.is_empty():
 				h.cells = _aim(h.target)
@@ -269,7 +272,18 @@ func _run_hazards(delta: float) -> void:
 					_add_rings(h)
 			if h.kind == "palm":
 				_aim_palm(h)
-			born.append(&"missile" if h.by == "missile" else &"warn")
+			if h.by == "saw":
+				h.lane = cell.y if h.side < 2 else cell.x
+				h.step = h.lane # for a moment: your lane
+				h.lane = _inside(h.lane + h.beside, h.side)
+				if h.beside != 0 and h.lane == h.step: # you are at the edge
+					h.lane = _inside(h.lane - h.beside, h.side)
+				h.step = 2 if randf() < 0.5 else -2
+			if h.by == "roar": # his roar blows out all fires, so every safe tile is really safe
+				for other: Dictionary in hazards.duplicate():
+					if other.has("extra"):
+						hazards.erase(other)
+			born.append({"missile": &"missile", "fire": &"fire"}.get(h.by, &"warn"))
 		var before: float = h.t
 		h.t += delta
 		var hot := false
@@ -280,12 +294,14 @@ func _run_hazards(delta: float) -> void:
 					shake_power = maxf(shake_power, 13.0)
 					fx.dust(Kit.at(h.center), 1.25)
 				else:
-					Sfx.play({"roar": "roar", "mouth": "laser", "missile": "boom", "bomb": "boom"}.get(h.by, "slam"), randf_range(1.15, 1.3) if h.by in ["pound", "ground", "crack"] else randf_range(0.92, 1.08))
+					Sfx.play({"roar": "roar", "mouth": "laser", "missile": "boom", "bomb": "boom", "gear": "cube", "volt": "laser"}.get(h.by, "slam"), randf_range(1.15, 1.3) if h.by in ["pound", "ground", "crack"] else randf_range(0.92, 1.08))
 					shake_power = maxf(shake_power, 8.0 if h.by == "pound" else 5.0)
 					if h.by == "pound":
 						fx.dust(Vector3(grip_x(h.hand), 0.2, -4.3), 0.8)
 					elif h.by == "roar":
 						fx.wave(Vector3(0, 0.3, -4.2))
+					elif h.by == "gear":
+						fx.dust(Kit.at(h.center), 0.8)
 					elif h.by in ["missile", "bomb"]:
 						fx.dust(Kit.at(h.center), 0.7)
 					fx.splash(h.cells)
@@ -306,6 +322,23 @@ func _run_hazards(delta: float) -> void:
 						Sfx.play("slam", 1.25)
 						shake_power = maxf(shake_power, 12.0)
 						fx.dust(Kit.at(Vector2(h.pos + 0.5, h.top + 1.0), 0.8))
+		elif h.kind == "fire":
+			hot = h.t >= h.warn and cell == h.cell
+			if h.t > h.warn + h.last:
+				hazards.erase(h)
+		elif h.kind == "wisp":
+			if h.t >= h.warn:
+				hot = cell == h.cell
+				h.step += delta
+				if h.step >= 1.0:
+					h.step = 0.0
+					h.was = h.cell
+					h.cell = h.next
+					var to: Vector2i = cell - h.cell
+					var way := Vector2i(signi(to.x), 0) if absi(to.x) > absi(to.y) else Vector2i(0, signi(to.y))
+					h.next = h.cell + way
+				if h.t > h.warn + h.last:
+					hazards.erase(h)
 		elif h.kind == "chase":
 			if h.t >= h.warn:
 				if before < h.warn:
@@ -327,22 +360,30 @@ func _run_hazards(delta: float) -> void:
 				if h.back > 0: # a saw turns around and takes the next lane
 					h.back -= 1
 					h.lane = next_lane(h)
+					var you := cell.y if h.side < 2 else cell.x
+					if you != h.lane: # it picks its next lane now, and the floor shows it
+						h.step = 2 * signi(you - h.lane)
 					h.side = h.side + 1 if h.side % 2 == 0 else h.side - 1
 					Sfx.play("saw", randf_range(1.0, 1.15))
 				else:
 					hazards.erase(h)
 		if hot and safe <= 0.0:
-			_hurt({"saw": "saw", "toss": "scrap", "push": "scrap", "clap": "hand", "swipe": "hand", "fist": "fist", "mouth": "laser", "stare": "laser", "missile": "missile", "bomb": "bomb"}.get(h.by, "burst"))
+			_hurt({"saw": "saw", "gear": "gear", "push": "fire", "fire": "fire", "volt": "volt", "clap": "hand", "swipe": "hand", "fist": "fist", "mouth": "laser", "stare": "laser", "missile": "missile", "bomb": "bomb"}.get(h.by, "burst"))
 			if state != State.FIGHT:
 				return
 	if &"warn" in born:
 		Sfx.play("warn", 0.9 + phase * 0.035)
 	if &"missile" in born:
 		Sfx.play("missile", randf_range(0.9, 1.15))
+	if &"fire" in born:
+		Sfx.play("fire", randf_range(0.9, 1.1))
 	if &"saw" in born:
 		Sfx.play("saw", randf_range(0.9, 1.05))
 	if &"cube" in born:
-		Sfx.play("cube", randf_range(0.9, 1.1))
+		Sfx.play("fire", 0.8)
+
+func _inside(lane: int, side: int) -> int:
+	return clampi(lane, arena.position.y, arena.end.y - 1) if side < 2 else clampi(lane, arena.position.x, arena.end.x - 1)
 
 ## The lane where a saw comes back.
 func next_lane(h: Dictionary) -> int:
@@ -358,7 +399,7 @@ func _add_rings(fist: Dictionary) -> void:
 			var away: Vector2i = (c - fist.center).abs()
 			return maxi(away.x, away.y) / 2 == ring)
 		if not cells.is_empty():
-			hazards.append({kind = "tiles", delay = ring * 0.24, warn = fist.warn, t = 0.0, cells = cells, target = 0, by = "ground", center = fist.center, hand = 1})
+			hazards.append({kind = "tiles", delay = ring * 0.24 * Tune.ring_time, warn = fist.warn * Tune.ring_time, t = 0.0, cells = cells, target = 0, by = "ground", center = fist.center, hand = 1})
 
 func _aim_palm(h: Dictionary) -> void:
 	h.top = clampi(cell.y - h.rows / 2, 0, arena.size.y - h.rows)

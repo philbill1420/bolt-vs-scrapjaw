@@ -1,12 +1,11 @@
 extends Node3D
-## The teal spark, and everything that rolls or flies: scrap blocks, saws, missiles and bombs.
+## The teal spark, and everything that rolls or flies: gears, saws, missiles, bombs and fire.
 
 var game
 var _spark := Node3D.new()
 var _glow := OmniLight3D.new()
 var _seen := Vector2i(-1, -1)
 var _grow := 0.0
-var _blocks: Array[Node3D] = []
 var _pools := {}
 var _taken := {}
 var _bomb_light: StandardMaterial3D
@@ -52,26 +51,6 @@ func _process(delta: float) -> void:
 		_glow.light_energy = 1.6 + 0.4 * sin(t * 6.0)
 		if randf() < delta * 7.0:
 			game.fx.burst(Kit.at(game.spark, 0.9), Color(0.2, 1.0, 0.9), 1, 0.35)
-	var used := 0
-	for h: Dictionary in game.hazards:
-		if h.kind != "cube" or h.by == "saw" or h.t < h.warn or h.delay >= 0.0:
-			continue
-		if used >= _blocks.size():
-			_blocks.append(_make_block())
-		var b := _blocks[used]
-		used += 1
-		b.visible = true
-		# it really rolls: a quarter turn for every tile
-		var turn: float = h.pos * PI / 2.0
-		var tilt := absf(fposmod(turn, PI / 2.0) - PI / 4.0)
-		var high := 0.41 * sqrt(2.0) * cos(tilt)
-		var spot := Vector2(h.pos, h.lane) if h.side < 2 else Vector2(h.lane, h.pos)
-		b.position = Kit.at(spot, high)
-		b.rotation = Vector3(0, 0, -turn) if h.side < 2 else Vector3(turn, 0, 0)
-		if randf() < delta * 9.0:
-			game.fx.burst(Kit.at(spot, 0.05), Color(1.0, 0.6, 0.2), 1, 0.45)
-	for i in range(used, _blocks.size()):
-		_blocks[i].visible = false
 	_fly_and_cut(delta)
 
 ## Gives a free model of this kind, or builds one.
@@ -121,6 +100,40 @@ func _fly_and_cut(delta: float) -> void:
 			m.get_child(0).scale.y = randf_range(0.7, 1.3)
 			if m.position.y < 9.0 and was.distance_to(m.position) < 4.0 and randf() < delta * 45.0:
 				game.fx.puff(m.position - way * 0.9, -way * 0.6, 0.55, 0.5, Color(0.6, 0.56, 0.55, 0.45))
+		elif h.by == "gear":
+			if h.t < h.warn and h.warn - h.t <= h.hop:
+				var g := _take("gear", _make_gear)
+				var p: float = 1.0 - (h.warn - h.t) / h.hop
+				g.position = Kit.at(h.from, 0.2).lerp(Kit.at(h.center, 0.2), p) + Vector3(0, sin(p * PI) * 2.4, 0)
+				var way := Vector2(h.center - h.from).normalized()
+				g.basis = Basis(Vector3(way.y, 0, -way.x), PI * p)
+		elif h.by == "push":
+			var at := Vector2(h.pos, h.lane) if h.side < 2 else Vector2(h.lane, h.pos)
+			_flame(Kit.at(at, 0.0), 1.15 * clampf(h.t / h.warn, 0.1, 1.0), delta)
+		elif h.kind == "fire" or h.kind == "wisp":
+			var lips: Vector3 = $"../Boss".head.to_global(Vector3(0, -0.55, 1.5))
+			if h.t < h.warn: # a ball of fire flies from his mouth to the tile
+				var p: float = clampf(h.t / h.warn * 1.1, 0.0, 1.0)
+				_flame(lips.lerp(Kit.at(h.cell, 0.05), p) + Vector3(0, sin(p * PI) * 2.5, 0), 0.6, delta)
+			else:
+				var ends: float = clampf((h.warn + h.last - h.t) * 1.5, 0.0, 1.0)
+				if h.kind == "wisp":
+					var p: float = clampf(h.step / 0.18, 0.0, 1.0)
+					_flame(Kit.at(h.was, 0.1).lerp(Kit.at(h.cell, 0.1), p) + Vector3(0, sin(p * PI) * 0.8, 0), 1.35 * ends, delta)
+				else:
+					_flame(Kit.at(h.cell, 0.0), 1.0 * ends, delta)
+		elif h.by == "volt":
+			var a: Rect2i = game.arena
+			var ends_: Array = [Vector2(a.position.x - 0.85, h.center.y), Vector2(a.end.x - 0.15, h.center.y)] if h.row else [Vector2(h.center.x, a.position.y - 0.8), Vector2(h.center.x, a.end.y - 0.2)]
+			for e: Vector2 in ends_:
+				_take("post", _make_post).position = Kit.at(e, lerpf(-1.2, 0.0, clampf(h.t * 4.0, 0.0, 1.0)))
+			var hitting: bool = h.t >= h.warn
+			if hitting or fmod(h.t, 0.3) < 0.04:
+				var from := Kit.at(ends_[0], 1.2)
+				for i in range(1, 13):
+					var to := Kit.at(ends_[0].lerp(ends_[1], i / 12.0), 1.2 - (0.7 if hitting else 0.0) * sin(i / 12.0 * PI)) + Vector3(randf_range(-0.2, 0.2), randf_range(-0.25, 0.25), randf_range(-0.2, 0.2))
+					game.fx.beam(from, to, 0.4 if hitting else 0.07, Kit.AMBER)
+					from = to
 		elif h.by == "bomb" and h.t < h.warn:
 			var b := _take("bomb", _make_bomb)
 			var p: float = clampf(h.t / 0.4, 0.0, 1.0)
@@ -168,17 +181,46 @@ func _make_bomb() -> Node3D:
 	Kit.part(b, Kit.ball(0.1), _bomb_light, Vector3(0, 0.6, 0))
 	return b
 
-func _make_block() -> Node3D:
-	var b := Node3D.new()
-	add_child(b)
-	var rust := Kit.metal(Color("8a3b22"), 0.65, 0.5)
+## A gear flips through the air like a coin and lands flat.
+func _make_gear() -> Node3D:
+	var g := Kit.joint(self)
+	var gold := Kit.metal(Color("d08a1e"), 0.3, 0.9)
 	var dark := Kit.metal(Color("3a3036"), 0.5, 0.8)
-	Kit.part(b, Kit.block(Vector3(0.74, 0.74, 0.74), 0.06), rust)
-	for x: int in [-1, 1]: # crushed metal frame
-		for y: int in [-1, 1]:
-			Kit.part(b, Kit.block(Vector3(0.16, 0.16, 0.84), 0.03), dark, Vector3(x * 0.35, y * 0.35, 0))
-			Kit.part(b, Kit.block(Vector3(0.16, 0.84, 0.16), 0.03), dark, Vector3(x * 0.35, 0, y * 0.35))
-			Kit.part(b, Kit.block(Vector3(0.84, 0.16, 0.16), 0.03), dark, Vector3(0, x * 0.35, y * 0.35))
-	for side: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-		Kit.part(b, Kit.block(Vector3(0.22, 0.22, 0.22) + side * 0.6, 0.05), Kit.light(Kit.RED, 1.8))
-	return b
+	Kit.part(g, Kit.rod(1.12, 1.12, 0.3, 32), gold)
+	Kit.part(g, Kit.rod(0.82, 0.82, 0.36, 32), dark)
+	Kit.part(g, Kit.rod(0.42, 0.42, 0.42, 6), gold)
+	Kit.part(g, Kit.rod(0.2, 0.2, 0.46), Kit.light(Kit.RED, 2.5))
+	for i in 10:
+		var a := TAU * i / 10.0
+		Kit.part(g, Kit.block(Vector3(0.36, 0.3, 0.42), 0.06), gold, Vector3(cos(a), 0, sin(a)) * 1.22, Vector3(0, -rad_to_deg(a), 0))
+	return g
+
+func _make_flame() -> Node3D:
+	var f := Kit.joint(self)
+	for look: Array in [[0.40, 1.5, Color(1.0, 0.16, 0.03), 0.55], [0.28, 1.1, Color(1.0, 0.45, 0.06), 0.8], [0.15, 0.7, Color(1.0, 0.85, 0.45), 1.0]]:
+		var tongue := Kit.joint(f)
+		var drop := Kit.tube([Vector3.ZERO, Vector3(0, 0.25, 0), Vector3(0, 0.6, 0), Vector3(0, 1, 0)], [0.45, 1.0, 0.6, 0.0], 10)
+		var p := Kit.part(tongue, drop, game.fx._paint(look[2], look[3]))
+		p.scale = Vector3(look[0], look[1], look[0])
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return f
+
+func _flame(at: Vector3, size: float, delta: float) -> void:
+	var f := _take("flame", _make_flame)
+	f.position = at
+	f.scale = Vector3.ONE * maxf(size, 0.01)
+	var t: float = game.clock * 9.0 + at.x * 3.0 + at.z * 5.0
+	for i in 3: # every tongue of fire moves in its own way
+		var tongue: Node3D = f.get_child(i)
+		tongue.scale.y = 1.0 + 0.22 * sin(t * (1.0 + i * 0.4) + i)
+		tongue.rotation = Vector3(sin(t * 0.7 + i * 2.0) * 0.13, t * 0.3, cos(t * 0.9 + i) * 0.13)
+	if randf() < delta * 5.0 * size:
+		game.fx.burst(at + Vector3(0, 0.6, 0), Color(1.0, 0.55, 0.15), 1, 0.4)
+
+func _make_post() -> Node3D:
+	var p := Kit.joint(self)
+	Kit.part(p, Kit.rod(0.12, 0.2, 1.1), Kit.metal(Color("4a4d5c"), 0.4, 0.8), Vector3(0, 0.55, 0))
+	for i in 3:
+		Kit.part(p, Kit.rod(0.22, 0.22, 0.08), Kit.metal(Color("c9c2b4"), 0.25, 0.9), Vector3(0, 0.45 + i * 0.22, 0))
+	Kit.part(p, Kit.ball(0.2), Kit.light(Kit.AMBER, 2.5), Vector3(0, 1.2, 0))
+	return p

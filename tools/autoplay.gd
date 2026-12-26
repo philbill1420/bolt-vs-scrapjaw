@@ -19,6 +19,7 @@ var last_phase := -1
 var pressed := &""
 var next_tap := 0.0
 var ended := -1.0
+var seen: Array = []
 
 func _initialize() -> void:
 	AudioServer.set_bus_mute(0, true) # tests are always silent
@@ -81,9 +82,7 @@ func _shot(label: String) -> void:
 	root.get_texture().get_image().save_png("res://.godot/autoplay/%02d_%s.png" % [shot_n, label])
 
 func _hot(c: Vector2i, ahead: float) -> bool:
-	for h: Dictionary in game.hazards:
-		if h.delay >= 0.0 or h.t < minf(opt.react, h.warn * 0.7):
-			continue
+	for h: Dictionary in seen:
 		var t: float = h.t + ahead
 		if h.kind == "tiles":
 			if t > h.warn - 0.05 and t < h.warn + tune.hit_time + 0.05 and h.cells.has(c):
@@ -110,6 +109,11 @@ func _hot(c: Vector2i, ahead: float) -> bool:
 				var now: float = move_toward(h.pos, h.stop, moved)
 				if absf(now - c.x) < 0.8 + h.speed * 0.06:
 					return true
+		elif h.kind == "fire" or h.kind == "wisp":
+			if h.cell == c and t > h.warn - 0.05:
+				return true
+			if h.kind == "wisp" and h.next == c and h.step + ahead > 0.9 and t > h.warn:
+				return true
 		elif h.kind == "chase":
 			var near: Vector2 = h.pos.move_toward(Vector2(c), h.speed * minf(ahead, 0.3))
 			if t > h.warn - 0.05 and near.distance_to(Vector2(c)) < 0.95:
@@ -118,6 +122,10 @@ func _hot(c: Vector2i, ahead: float) -> bool:
 
 ## Looks ahead in time for the safest first hop that also gets near the spark.
 func _think() -> void:
+	seen = game.hazards.filter(func(h: Dictionary) -> bool: # what it has noticed, and can still hit
+		if h.delay >= 0.0 or h.t < minf(opt.react, h.warn * 0.7):
+			return false
+		return h.kind != "tiles" or h.t < h.warn + tune.hit_time + 0.05)
 	var hop: float = maxf(tune.hop_time + 0.03, 1.0 / opt.taps)
 	var dirs := {&"": Vector2i.ZERO, &"hop_left": Vector2i.LEFT, &"hop_right": Vector2i.RIGHT, &"hop_up": Vector2i.UP, &"hop_down": Vector2i.DOWN}
 	var edge := {game.cell: &""}

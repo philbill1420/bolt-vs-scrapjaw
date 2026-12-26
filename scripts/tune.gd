@@ -11,13 +11,22 @@ extends Node
 
 @export_group("Boss (one number per stage)")
 @export var zaps_needed: Array[int] = [6, 7, 8, 8, 9, 10, 10, 12] ## Sparks to finish each stage.
-@export var warn_time: Array[float] = [0.74, 0.67, 0.61, 0.56, 0.52, 0.49, 0.46, 0.44] ## Seconds of amber warning. Smaller = harder.
-@export var rest_time: Array[float] = [1.10, 1.05, 1.00, 0.95, 0.90, 0.85, 0.80, 0.75] ## Quiet seconds after an attack is completely over. Smaller = harder.
-@export var cube_speed: Array[float] = [7.0, 7.6, 8.3, 8.9, 9.6, 10.2, 10.9, 11.5] ## Scrap block speed in tiles per second.
-@export var laser_speed := 0.9 ## Speed of the laser eyes that chase you. 1 = the old speed.
+@export var warn_time: Array[float] = [1.15, 0.98, 0.80, 0.64, 0.54, 0.49, 0.46, 0.44] ## Seconds of amber warning. Smaller = harder.
+@export var rest_time: Array[float] = [1.70, 1.50, 1.25, 1.05, 0.90, 0.85, 0.80, 0.75] ## Quiet seconds after an attack is completely over. Smaller = harder.
+@export var cube_speed: Array[float] = [4.8, 5.8, 7.2, 8.5, 9.6, 10.2, 10.9, 11.5] ## Speed of gears, saws and fire walls in tiles per second.
+@export var saw_gap := 0.32 ## Seconds between two pairs of saws. Smaller = harder.
+@export var saw_turns := 2 ## How many times a saw turns around to hunt you.
+@export var saw_speed := 1.25 ## Saw speed. 1 = as fast as a gear.
+@export var laser_speed := 0.675 ## Speed of the laser eyes that chase you. 1 = the very first speed.
+@export var ring_time := 1.5 ## Time before each ring of the fist slam hits. Bigger = easier.
 @export var half_wipes := 4 ## How many half wipes in a row in the last stage.
 @export var hit_time := 0.07 ## Seconds a red tile can hurt you.
 @export var fade_time := 0.05 ## Seconds a red tile takes to vanish after that. It cannot hurt you then.
+
+@export_group("Fire and other hazards that build up")
+@export var fire_stage := 1 ## The first stage with fire. 0 = stage 1, 1 = stage 2.
+@export var fire_every := Vector2(6.5, 3.4) ## Seconds between them: in the first stage, and in the last.
+@export var fire_time := 5.0 ## Seconds a fire keeps burning.
 
 @export_group("Arena")
 @export var start_size := Vector2i(8, 5) ## Tiles in stage 1. Every stage adds 1 to both.

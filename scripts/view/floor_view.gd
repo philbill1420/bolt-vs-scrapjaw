@@ -100,6 +100,13 @@ func _process(delta: float) -> void:
 				elif h.back > 0: # shows where the saw comes back
 					var back: Vector2i = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN][h.side]
 					_whole_lane(h.side, game.next_lane(h), 0.9, back)
+			"fire", "wisp":
+				if h.t < h.warn:
+					_mark(h.cell, 0, full)
+				else:
+					_mark(h.cell, 1, 0.6 + 0.15 * sin(game.clock * 11.0 + h.cell.x))
+					if h.kind == "wisp":
+						_mark(h.next, 0, clampf(h.step, 0.05, 1.0))
 			"palm":
 				var left: bool = h.side == 0
 				for x in COLS:

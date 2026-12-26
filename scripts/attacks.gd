@@ -4,12 +4,12 @@ extends RefCounted
 ## A hazard waits (delay), warns in amber (warn), then hits in red.
 
 ## The moves he starts with.
-const START := ["crush", "cubes", "stripes"]
+const START := ["crush", "gears", "stripes"]
 ## The new move he gets at each checkpoint. A new part appears on his body with it.
 const NEW := ["", "missiles", "saws", "chase", "bombs", "swipe", "cracks", "halves"]
 ## Harder versions of moves he already has: [move, harder version, from this stage on (0 = first)].
-const HARDER := [["stripes", "checker", 2], ["cubes", "wall", 3], ["crush", "shockwave", 4], ["chase", "cross", 5], ["swipe", "clap", 6], ["cracks", "flood", 7]]
-## An extra scrap block on top of these would be unfair.
+const HARDER := [["stripes", "checker", 2], ["gears", "wall", 3], ["crush", "shockwave", 4], ["chase", "cross", 5], ["swipe", "clap", 6], ["cracks", "flood", 7]]
+## An extra gear on top of these would be unfair.
 const ALONE := ["wall", "flood", "halves", "clap", "swipe", "shockwave", "chase", "saws", "bombs", "cracks", "missiles"]
 
 var game
@@ -18,6 +18,8 @@ var last := "" ## The attack that runs now.
 var _move := ""
 var level: float: ## How hard it is now: 0 in the first stage, 3 in the last.
 	get: return phase * 3.0 / (NEW.size() - 1)
+var calm: float: ## The first stages are gentle: 1 in stage 1, 0.5 in stage 2, then 0.
+	get: return maxf(0.0, 1.0 - phase * 0.5)
 var floor_: Rect2i: ## The tiles of this stage.
 	get: return game.arena
 
@@ -45,9 +47,9 @@ func next(p: int) -> void:
 				last = h[1]
 	call(last)
 	if p >= 4 and last not in ALONE:
-		aimed_cube(0.35)
+		later(0.35, gear)
 		if p == NEW.size() - 1:
-			aimed_cube(1.0)
+			later(1.0, gear)
 
 func warn() -> float:
 	return Tune.warn_time[phase]
@@ -61,16 +63,16 @@ func aimed(delay: float, warn_t: float, radius: int, by: String, hand := 1) -> v
 	tiles(delay, warn_t, {}, by, Vector2i(7, 4), hand)
 	game.hazards.back().target = radius
 
-## A scrap block. side: 0 from left, 1 from right, 2 from top, 3 from bottom.
-func cube(delay: float, warn_t: float, side: int, lane: int, by := "toss") -> void:
+## Something that crosses the arena. side: 0 from left, 1 from right, 2 from top, 3 from bottom.
+func cube(delay: float, warn_t: float, side: int, lane: int, by: String) -> void:
 	var low := floor_.position.x if side < 2 else floor_.position.y
 	var high := floor_.end.x if side < 2 else floor_.end.y
 	game.hazards.append({kind = "cube", delay = delay, warn = warn_t, t = 0.0, side = side, lane = lane, by = by, back = 0,
 		speed = Tune.cube_speed[phase], pos = float(low - 1 if side % 2 == 0 else high)})
 
-func aimed_cube(delay: float) -> void:
-	var side := randi() % 4
-	cube(delay, warn(), side, game.cell.y if side < 2 else game.cell.x)
+## Runs a move a bit later, so it aims at where you are then.
+func later(delay: float, make: Callable) -> void:
+	game.hazards.append({kind = "later", by = "later", delay = delay, warn = 1.0, t = 0.0, make = make})
 
 func any_lane(side: int) -> int:
 	return floor_.position.y + randi() % floor_.size.y if side < 2 else floor_.position.x + randi() % floor_.size.x
@@ -91,30 +93,47 @@ func pick(rule: Callable) -> Dictionary:
 
 ## He tries to crush you with one fist, then the other. Far away, the fist flies there!
 func crush() -> void:
-	var count := 4 + int(level)
+	var count := 4 + int(level) - roundi(calm * 2.0)
 	var gap := warn() + 0.12 # one fist lands before the next one starts
 	for i in count:
 		aimed(i * gap, warn(), 1, "fist", -1 if i % 2 == 0 else 1)
 
-## Scrap blocks from every side. Every third one is aimed at you.
-func cubes() -> void:
-	var count := 7 + int(level * 3.0)
-	var gap := 0.30 - level * 0.035
+## Giant gears bounce through the arena like coins. They only hurt where they land!
+func gears() -> void:
+	var count := 4 + int(level * 1.4) - roundi(calm * 2.0)
 	for i in count:
-		if i % 3 == 0:
-			game.hazards.append({kind = "aim_cube", delay = i * gap, warn = 0.0, t = 0.0})
-		else:
-			var side := randi() % 4
-			cube(i * gap, warn(), side, any_lane(side))
+		later(0.001 + i * (warn() * 0.75 + calm * 0.3), gear.bind(i % 3 != 2))
+
+## One gear. It lands on 3x3 tiles, jumps over a gap, and lands again.
+func gear(on_you := true) -> void:
+	var side := randi() % 4
+	var across := side < 2
+	var low := floor_.position.x if across else floor_.position.y
+	var high := floor_.end.x if across else floor_.end.y
+	var lane: int = (game.cell.y if across else game.cell.x) if on_you else any_lane(side)
+	lane = clampi(lane, (floor_.position.y if across else floor_.position.x) + 1, (floor_.end.y if across else floor_.end.x) - 2)
+	var hop := 4.0 / Tune.cube_speed[phase]
+	var way := 1 if side % 2 == 0 else -1
+	var pos := (low + randi() % 3) if way > 0 else (high - 1 - randi() % 3)
+	var from := pos - 4 * way
+	var i := 0
+	while pos >= low - 1 and pos <= high:
+		var at := Vector2i(pos, lane) if across else Vector2i(lane, pos)
+		tiles(i * hop, warn() + 0.1, pick(func(c: Vector2i) -> bool: return maxi(absi(c.x - at.x), absi(c.y - at.y)) <= 1), "gear", at, -1 if at.x < 7 else 1)
+		game.hazards.back().from = Vector2i(from, lane) if across else Vector2i(lane, from)
+		game.hazards.back().hop = hop
+		from = pos
+		pos += 4 * way
+		i += 1
 
 ## Every other row (or column), then the ones between.
 func stripes() -> void:
 	var rows := randf() < 0.5
-	_flip(func(c: Vector2i) -> int: return (c.y if rows else c.x) % 2, 3 + int(level))
+	_flip(func(c: Vector2i) -> int: return (c.y if rows else c.x) % 2, 3 + int(level) - roundi(calm))
 
 ## A chess board that flips.
 func checker() -> void:
-	_flip(func(c: Vector2i) -> int: return (c.x + c.y) % 2, 3 + int(level))
+	_flip(func(c: Vector2i) -> int: return (c.x + c.y) % 2, 3 + int(level) - roundi(calm))
 
 func _flip(side_of: Callable, count: int) -> void:
 	var start := randi() % 2
@@ -130,7 +149,7 @@ func cross() -> void:
 	for i in count:
 		aimed(i * gap, warn(), -1, "mouth")
 
-## A wall of scrap with small gaps. Get in line with a gap!
+## A wall of fire with small gaps. Get in line with a gap!
 func wall() -> void:
 	var count := 1 + int(level >= 1.5) + int(level >= 2.5)
 	var gap := warn() + 1.2
@@ -193,8 +212,10 @@ func swipe() -> void:
 	var side := randi() % 2
 	for i in count:
 		var from := (side + i) % 2
-		game.hazards.append({kind = "palm", delay = i * (warn() + 1.2), warn = warn() + 0.3, t = 0.0, side = from, top = 0,
-			rows = clampi(floor_.size.y - 2 - randi() % 2, 3, 8),
+		var rows := clampi(floor_.size.y - 2 - randi() % 2, 3, 8)
+		# enough time to run to the front rows, also in a big arena
+		game.hazards.append({kind = "palm", delay = i * (warn() + 1.9), warn = warn() + 0.1 + rows * 0.09, t = 0.0, side = from, top = 0,
+			rows = rows,
 			pos = float(floor_.position.x - 1 if from == 0 else floor_.end.x), stop = 0.0, speed = 11.0 + level * 1.5, by = "swipe"})
 
 ## Laser eyes that chase you. Keep moving!
@@ -206,14 +227,14 @@ func chase() -> void:
 func shockwave() -> void:
 	var count := 1 + int(level >= 2.5)
 	for i in count:
-		var delay := i * (warn() + 2.3)
+		var delay := i * (warn() * Tune.ring_time + 3.2)
 		aimed(delay, warn() + 0.15, 1, "fist", -1 if randf() < 0.5 else 1)
 		game.hazards.back()["rings"] = true
 
 ## Missiles fly up from his shoulders and rain down. Every other one is aimed at you.
 func missiles() -> void:
-	var count := 6 + int(level * 3.0)
-	var gap := 0.32 - level * 0.04
+	var count := 6 + int(level * 3.0) - roundi(calm * 5.0)
+	var gap := 0.32 - level * 0.04 + calm * 0.3
 	for i in count:
 		var hand := -1 if i % 2 == 0 else 1
 		if i % 2 == 0:
@@ -238,16 +259,21 @@ func bombs() -> void:
 				return (away.x == 0 or away.y == 0) and away.x + away.y <= 2 + int(level >= 2.0))
 			tiles(w * (warn() + 0.9) + i * 0.05, warn() + 0.65, cells, "bomb", at, -1 if i % 2 == 0 else 1)
 
-## Buzz saws cut across the arena, then come back one lane further.
+## Pairs of buzz saws that hunt you. A pair starts in your lane and the one next to it.
+## Every time it turns around, it jumps two lanes towards you.
 func saws() -> void:
-	var count := 3 + int(level)
-	for i in count:
-		var side := randi() % 4
-		cube(i * 0.45, warn() + 0.2, side, any_lane(side), "saw")
-		var h: Dictionary = game.hazards.back()
-		h.back = 1 + int(level >= 2.0)
-		h.speed *= 0.85
-		h.step = 1 if randf() < 0.5 else -1
+	var pairs := 4 + int(level)
+	var first := randi() % 4
+	for i in pairs:
+		var side := (first + i * 2 + i / 2) % 4 # opposite sides, then the other two
+		var beside := 1 if randf() < 0.5 else -1
+		for two in 2:
+			cube(i * Tune.saw_gap, warn(), side, 0, "saw")
+			var h: Dictionary = game.hazards.back()
+			h.back = Tune.saw_turns + int(level >= 2.0)
+			h.speed *= Tune.saw_speed
+			h.beside = beside * two
+			h.step = 2 * beside
 
 ## He hits the edge with both fists and cracks run through the floor to the front.
 func cracks() -> void:
@@ -270,3 +296,49 @@ func cracks() -> void:
 				if y % 3 == 2 or y == floor_.end.y - 1:
 					tiles(w * gap + y * 0.03, warn() + 0.1, piece, "crack")
 					piece = {}
+
+# --- hazards that build up during the fight, next to his attacks ---
+
+var _wait := 3.0
+
+## Called all the time. Later stages get more of these, and new kinds.
+func over_time(delta: float) -> void:
+	phase = game.phase
+	if phase < Tune.fire_stage:
+		return
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = lerpf(Tune.fire_every.x, Tune.fire_every.y, level / 3.0)
+	var kinds := [summon_fire]
+	if phase >= Tune.fire_stage + 2:
+		kinds.append(summon_wisp)
+	if phase >= Tune.fire_stage + 4:
+		kinds.append(summon_volts)
+	kinds.pick_random().call()
+
+## He breathes fire onto the arena. It keeps burning there for a while.
+func summon_fire() -> void:
+	var used := [game.spark]
+	for i in 1 + int(level):
+		var at: Vector2i = game.cell if i == 0 else any_cell()
+		if at in used:
+			continue
+		used.append(at)
+		game.hazards.append({kind = "fire", by = "fire", extra = true, delay = i * 0.15, warn = 1.2, t = 0.0, cell = at, last = Tune.fire_time})
+
+## A living flame that hops after you, one tile at a time. The floor shows its next tile.
+func summon_wisp() -> void:
+	var at := any_cell()
+	while (at - game.cell).length() < 3.5:
+		at = any_cell()
+	game.hazards.append({kind = "wisp", by = "fire", extra = true, delay = 0.0, warn = 1.2, t = 0.0, cell = at, was = at, next = at, step = 0.0, last = Tune.fire_time * 1.4})
+
+## Lightning between two posts, over one whole row or column.
+func summon_volts() -> void:
+	for i in 1 + int(level >= 2.5):
+		var row := (i == 0) == (randf() < 0.5)
+		var at: Vector2i = game.cell if i == 0 else any_cell()
+		tiles(i * 0.5, 1.2, pick(func(c: Vector2i) -> bool: return c.y == at.y if row else c.x == at.x), "volt", at)
+		game.hazards.back().extra = true
+		game.hazards.back().row = row

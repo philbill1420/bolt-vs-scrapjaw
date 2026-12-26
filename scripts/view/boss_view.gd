@@ -246,8 +246,14 @@ func _read_moves() -> void:
 			"missile":
 				if h.t < h.warn:
 					_aim_pods = 1.0
-			"toss", "saw":
-				_spin = maxf(_spin, float(h.by == "saw"))
+			"fire":
+				if h.t < h.warn:
+					mouth = maxf(mouth, full * 0.8)
+			"gear":
+				if h.t < h.warn:
+					knock[h.hand] = maxf(knock[h.hand], full)
+			"saw":
+				_spin = 1.0
 				var s := -1 if h.side == 0 or (h.side > 1 and h.lane < 7) else 1
 				if h.t < h.warn:
 					knock[s] = maxf(knock[s], full)
