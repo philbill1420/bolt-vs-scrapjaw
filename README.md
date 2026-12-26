@@ -2,6 +2,11 @@
 
 You are Bolt, a small robot hero with a cape. Scrapjaw is a giant evil robot. Good luck.
 
+## Play
+- **In your browser:** https://philbill1420.github.io/bolt-vs-scrapjaw/
+- **Windows and Linux:** https://github.com/philbill1420/bolt-vs-scrapjaw/releases
+- **Found a bug or have an idea?** https://github.com/philbill1420/bolt-vs-scrapjaw/issues/new/choose
+
 ## How to play
 - Hop onto the teal spark to zap Scrapjaw. 70 zaps beat him, over 8 stages.
 - Amber tiles are about to be hit. Get off them before they turn red!

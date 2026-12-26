@@ -9,7 +9,7 @@ on:
 
 env:
   GODOT_VERSION: "4.7.2"   # must match the editor exactly
-  GAME: my-game
+  GAME: bolt-vs-scrapjaw
   ITCH_TARGET: ""          # optional: "<itch-user>/<game-slug>" (needs BUTLER_API_KEY secret)
 
 permissions:
